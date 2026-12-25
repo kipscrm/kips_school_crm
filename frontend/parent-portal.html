@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parent & Student Portal — EduFlow School CRM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @media print {
+            body * { visibility: hidden; }
+            #printableReceipt, #printableReceipt * { visibility: visible; }
+            #printableReceipt { position: fixed; inset: 0; width: 100%; background: white; padding: 24px; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans">
+
+    <div class="flex min-h-screen">
+        <!-- Sidebar -->
+        <aside class="w-64 bg-slate-900 text-slate-300 flex flex-col fixed inset-y-0 left-0 z-30">
+            <div class="p-6 border-b border-slate-800 flex items-center gap-3 text-white font-bold text-xl">
+                <i class="fa-solid fa-graduation-cap text-sky-400 text-2xl"></i>
+                <span>Parent Portal</span>
+            </div>
+
+            <nav class="flex-1 p-4 space-y-1.5 text-sm">
+                <button onclick="switchTab('overview')" id="nav-overview" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg bg-sky-600 text-white font-medium">
+                    <i class="fa-solid fa-house w-5"></i> Student Overview
+                </button>
+                <button onclick="switchTab('performance')" id="nav-performance" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-chart-line w-5"></i> Academic Performance
+                </button>
+                <button onclick="switchTab('fees')" id="nav-fees" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-receipt w-5"></i> Fee Ledger & Receipts
+                </button>
+                <button onclick="switchTab('notices')" id="nav-notices" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-bullhorn w-5"></i> School Notices
+                </button>
+            </nav>
+
+            <div class="p-4 border-t border-slate-800">
+                <button onclick="logout()" class="w-full flex items-center justify-center gap-2 bg-red-600/10 hover:bg-red-600 text-red-400 hover:text-white py-2.5 rounded-lg text-sm font-medium transition">
+                    <i class="fa-solid fa-right-from-bracket"></i> Logout
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <div class="flex-1 ml-64 flex flex-col">
+            <header class="bg-white border-b border-slate-200 px-8 py-4 flex items-center justify-between sticky top-0 z-20">
+                <div>
+                    <h1 id="pageTitle" class="text-xl font-bold text-slate-800">Student Overview</h1>
+                    <p class="text-xs text-slate-500">Academic Session 2026–27 • Real-Time Student Tracker</p>
+                </div>
+
+                <div class="flex items-center gap-4">
+                    <div class="bg-sky-50 border border-sky-200 px-3.5 py-1.5 rounded-lg text-xs">
+                        <span class="text-slate-500">Student:</span>
+                        <strong id="headerStudentInfo" class="text-sky-800 ml-1">—</strong>
+                        <span class="text-slate-400 mx-1">•</span>
+                        <span id="headerStudentBatch" class="text-slate-600 font-medium">—</span>
+                    </div>
+
+                    <div class="flex items-center gap-2.5 pl-4 border-l border-slate-200">
+                        <div class="w-9 h-9 rounded-full bg-sky-100 text-sky-700 font-bold flex items-center justify-center">
+                            <i class="fa-solid fa-user-group"></i>
+                        </div>
+                        <div class="text-sm">
+                            <p id="parentName" class="font-semibold text-slate-700 leading-none">Parent</p>
+                            <span class="text-xs text-sky-600 font-medium">Parent Account</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="p-8 space-y-6">
+                <!-- 1. STUDENT OVERVIEW & ATTENDANCE TAB -->
+                <section id="tab-overview" class="tab-section space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Overall Attendance</p>
+                                    <h3 id="kpiAttPct" class="text-2xl font-bold text-emerald-600 mt-1">0%</h3>
+                                </div>
+                                <span class="p-3 bg-emerald-50 text-emerald-600 rounded-lg"><i class="fa-solid fa-calendar-check"></i></span>
+                            </div>
+                            <p id="kpiAttDays" class="text-xs text-slate-500 mt-3">0 Present / 0 Working Days</p>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Average Test Score</p>
+                                    <h3 id="kpiAvgScore" class="text-2xl font-bold text-sky-600 mt-1">0%</h3>
+                                </div>
+                                <span class="p-3 bg-sky-50 text-sky-600 rounded-lg"><i class="fa-solid fa-award"></i></span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-3">Across published evaluations</p>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Fees Paid</p>
+                                    <h3 id="kpiPaidFee" class="text-2xl font-bold text-slate-800 mt-1">₹0</h3>
+                                </div>
+                                <span class="p-3 bg-indigo-50 text-indigo-600 rounded-lg"><i class="fa-solid fa-circle-check"></i></span>
+                            </div>
+                            <p id="kpiNetFee" class="text-xs text-slate-500 mt-3">Out of ₹0 Net Annual Fee</p>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pending Balance</p>
+                                    <h3 id="kpiPendingFee" class="text-2xl font-bold text-amber-600 mt-1">₹0</h3>
+                                </div>
+                                <span class="p-3 bg-amber-50 text-amber-600 rounded-lg"><i class="fa-solid fa-hourglass-half"></i></span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-3">Remaining tuition balance</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                            <h3 class="font-bold text-slate-800 mb-4">Subject-Wise Performance (%)</h3>
+                            <canvas id="overviewSubjectChart" height="120"></canvas>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                            <h3 class="font-bold text-slate-800 mb-4">Recent Attendance Log</h3>
+                            <div class="space-y-3 text-sm" id="recentAttendanceList"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. ACADEMIC PERFORMANCE TAB -->
+                <section id="tab-performance" class="tab-section hidden space-y-6">
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 mb-4">Published Test & Exam Results</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead>
+                                    <tr class="border-b border-slate-200 text-slate-500 bg-slate-50">
+                                        <th class="py-3 px-4">Subject</th>
+                                        <th class="py-3 px-4">Exam / Test</th>
+                                        <th class="py-3 px-4">Marks Obtained</th>
+                                        <th class="py-3 px-4">Max Marks</th>
+                                        <th class="py-3 px-4">Percentage</th>
+                                        <th class="py-3 px-4">Teacher Remarks</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="parentMarksBody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. FEE LEDGER & RECEIPTS TAB -->
+                <section id="tab-fees" class="tab-section hidden space-y-6">
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex flex-wrap justify-between items-center gap-4 pb-5 border-b border-slate-100">
+                            <div>
+                                <h3 class="font-bold text-slate-800">Fee Payment History & Official Receipts</h3>
+                                <p id="feeSummarySubtitle" class="text-xs text-slate-500 mt-1">Total Net Fee: ₹0 • Paid: ₹0 • Balance Due: ₹0</p>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto mt-4">
+                            <table class="w-full text-left text-sm">
+                                <thead>
+                                    <tr class="border-b border-slate-200 text-slate-500 bg-slate-50">
+                                        <th class="py-3 px-4">Receipt No</th>
+                                        <th class="py-3 px-4">Installment</th>
+                                        <th class="py-3 px-4">Payment Date</th>
+                                        <th class="py-3 px-4">Mode</th>
+                                        <th class="py-3 px-4">Amount Paid</th>
+                                        <th class="py-3 px-4">Status</th>
+                                        <th class="py-3 px-4 text-right">Receipt</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="feeReceiptsBody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. SCHOOL NOTICES TAB -->
+                <section id="tab-notices" class="tab-section hidden space-y-4">
+                    <h2 class="text-lg font-bold text-slate-800">Official School Circulars & Announcements</h2>
+                    <div id="parentNoticeList" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- PRINTABLE FEE RECEIPT MODAL -->
+    <div id="receiptModal" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+            <div id="printableReceipt" class="border-2 border-slate-800 p-6 rounded-lg text-sm">
+                <div class="flex justify-between items-start border-b-2 border-slate-800 pb-4">
+                    <div>
+                        <h2 class="text-xl font-extrabold uppercase text-slate-900">EduFlow School</h2>
+                        <p class="text-xs text-slate-500">Official Tuition Fee Receipt</p>
+                    </div>
+                    <div class="text-right font-mono text-xs">
+                        <p><strong>Receipt:</strong> <span id="recNo"></span></p>
+                        <p><strong>Date:</strong> <span id="recDate"></span></p>
+                    </div>
+                </div>
+
+                <div class="my-4 space-y-1.5">
+                    <p><strong>Student Name:</strong> <span id="recStudentName">—</span></p>
+                    <p><strong>Admission No:</strong> <span id="recAdmNo" class="font-mono">—</span></p>
+                    <p><strong>Class / Batch:</strong> <span id="recBatch">—</span></p>
+                    <p><strong>Payment Mode:</strong> <span id="recMode"></span></p>
+                </div>
+
+                <table class="w-full border border-slate-300 my-4">
+                    <thead class="bg-slate-100">
+                        <tr>
+                            <th class="border border-slate-300 py-2 px-3 text-left">Description</th>
+                            <th class="border border-slate-300 py-2 px-3 text-right">Amount (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="border border-slate-300 py-2 px-3" id="recDesc"></td>
+                            <td class="border border-slate-300 py-2 px-3 text-right font-bold" id="recAmount"></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="flex justify-between items-center pt-4 border-t border-slate-300 text-xs text-slate-600">
+                    <span>Status: <strong class="text-emerald-600">PAID</strong></span>
+                    <span class="font-semibold">Authorized Signatory</span>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 mt-5">
+                <button onclick="document.getElementById('receiptModal').classList.add('hidden')" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium">
+                    Close
+                </button>
+                <button onclick="window.print()" class="bg-sky-600 hover:bg-sky-700 text-white px-5 py-2 rounded-lg text-sm font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-print"></i> Print / Save PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        const user = checkAuth(["parent", "admin"]);
+        if (user) {
+            document.getElementById("parentName").textContent = user.name;
+        }
+
+        let studentProfile = null;
+        let recentAttendance = [];
+        let examResults = [];
+        let feeReceipts = [];
+        let schoolNotices = [];
+        let subjectChartInstance = null;
+
+        function switchTab(tabId) {
+            document.querySelectorAll(".tab-section").forEach(sec => sec.classList.add("hidden"));
+            document.getElementById(`tab-${tabId}`).classList.remove("hidden");
+
+            document.querySelectorAll(".nav-item").forEach(btn => {
+                btn.classList.remove("bg-sky-600", "text-white");
+                btn.classList.add("hover:bg-slate-800");
+            });
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            activeBtn.classList.add("bg-sky-600", "text-white");
+            activeBtn.classList.remove("hover:bg-slate-800");
+            document.getElementById("pageTitle").textContent = activeBtn.textContent.trim();
+        }
+
+        function renderOverviewAttendance() {
+            const container = document.getElementById("recentAttendanceList");
+            if (recentAttendance.length === 0) {
+                container.innerHTML = `<p class="text-slate-400 text-xs py-4 text-center">No attendance records marked yet.</p>`;
+                return;
+            }
+            container.innerHTML = recentAttendance.map(a => {
+                const badge = a.status === "Present"
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-rose-100 text-rose-700";
+                return `
+                    <div class="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-100">
+                        <div>
+                            <p class="font-semibold text-slate-700">${a.date}</p>
+                            <p class="text-xs text-slate-400">${a.day}</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${badge}">${a.status}</span>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function renderPerformanceTable() {
+            const tbody = document.getElementById("parentMarksBody");
+            if (examResults.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No test marks published yet.</td></tr>`;
+                document.getElementById("kpiAvgScore").textContent = "0%";
+                return;
+            }
+            let sumPct = 0;
+            tbody.innerHTML = examResults.map(r => {
+                const pct = (r.obtained / r.max) * 100;
+                sumPct += pct;
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-semibold text-slate-800">${r.subject}</td>
+                        <td class="py-3 px-4 text-slate-600">${r.exam}</td>
+                        <td class="py-3 px-4 font-semibold">${r.obtained}</td>
+                        <td class="py-3 px-4">${r.max}</td>
+                        <td class="py-3 px-4 font-bold text-sky-600">${pct.toFixed(1)}%</td>
+                        <td class="py-3 px-4 text-xs text-slate-500">${r.remarks || "—"}</td>
+                    </tr>
+                `;
+            }).join("");
+            document.getElementById("kpiAvgScore").textContent = `${(sumPct / examResults.length).toFixed(1)}%`;
+        }
+
+        function renderReceipts() {
+            const tbody = document.getElementById("feeReceiptsBody");
+            if (feeReceipts.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">No fee receipts generated yet.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = feeReceipts.map((f, idx) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-4 font-mono text-xs font-semibold text-indigo-600">${f.receipt_no}</td>
+                    <td class="py-3 px-4 font-medium">${f.installment}</td>
+                    <td class="py-3 px-4 text-slate-600">${f.date}</td>
+                    <td class="py-3 px-4">${f.mode}</td>
+                    <td class="py-3 px-4 font-bold text-emerald-600">₹${Number(f.amount).toLocaleString()}</td>
+                    <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Paid</span></td>
+                    <td class="py-3 px-4 text-right">
+                        <button onclick="openReceipt(${idx})" class="bg-sky-600 hover:bg-sky-700 text-white text-xs px-3 py-1.5 rounded-lg font-medium">
+                            <i class="fa-solid fa-download mr-1"></i> Receipt
+                        </button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        function openReceipt(idx) {
+            const r = feeReceipts[idx];
+            document.getElementById("recNo").textContent = r.receipt_no;
+            document.getElementById("recDate").textContent = r.date;
+            document.getElementById("recStudentName").textContent = studentProfile ? studentProfile.full_name : "—";
+            document.getElementById("recAdmNo").textContent = studentProfile ? studentProfile.admission_no : "—";
+            document.getElementById("recBatch").textContent = studentProfile ? studentProfile.batch : "—";
+            document.getElementById("recMode").textContent = r.mode;
+            document.getElementById("recDesc").textContent = r.installment;
+            document.getElementById("recAmount").textContent = `₹${Number(r.amount).toLocaleString()}.00`;
+            document.getElementById("receiptModal").classList.remove("hidden");
+        }
+
+        function renderNotices() {
+            const container = document.getElementById("parentNoticeList");
+            if (schoolNotices.length === 0) {
+                container.innerHTML = `<div class="col-span-2 bg-white p-8 rounded-xl border border-dashed border-slate-300 text-center text-slate-400 text-sm">No school circulars published yet.</div>`;
+                return;
+            }
+            container.innerHTML = schoolNotices.map(n => `
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-semibold bg-sky-50 text-sky-700 px-2.5 py-0.5 rounded">${n.category}</span>
+                        <span class="text-xs text-slate-400">${n.date}</span>
+                    </div>
+                    <h4 class="font-bold text-slate-800 mt-2.5">${n.title}</h4>
+                    <p class="text-sm text-slate-600 mt-1.5 leading-relaxed">${n.body}</p>
+                </div>
+            `).join("");
+        }
+
+        function initCharts() {
+            if (subjectChartInstance) subjectChartInstance.destroy();
+            subjectChartInstance = new Chart(document.getElementById("overviewSubjectChart"), {
+                type: "bar",
+                data: {
+                    labels: examResults.map(r => `${r.subject} (${r.exam})`),
+                    datasets: [{
+                        label: "Score (%)",
+                        data: examResults.map(r => ((r.obtained / r.max) * 100).toFixed(1)),
+                        backgroundColor: "#0284c7",
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: { y: { beginAtZero: true, max: 100 } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        async function loadParentPortalData() {
+            try {
+                const data = await apiRequest("/fees/parent/overview", "GET");
+                if (data.student) {
+                    studentProfile = data.student;
+                    document.getElementById("headerStudentInfo").textContent = `${studentProfile.full_name} (${studentProfile.admission_no})`;
+                    document.getElementById("headerStudentBatch").textContent = studentProfile.batch;
+                    document.getElementById("kpiPaidFee").textContent = `₹${studentProfile.paid.toLocaleString()}`;
+                    document.getElementById("kpiNetFee").textContent = `Out of ₹${studentProfile.net_fee.toLocaleString()} Net Annual Fee`;
+                    document.getElementById("kpiPendingFee").textContent = `₹${studentProfile.pending.toLocaleString()}`;
+                    document.getElementById("feeSummarySubtitle").textContent =
+                        `Total Net Fee: ₹${studentProfile.net_fee.toLocaleString()} • Paid: ₹${studentProfile.paid.toLocaleString()} • Balance Due: ₹${studentProfile.pending.toLocaleString()}`;
+                }
+                if (data.attendance_summary) {
+                    document.getElementById("kpiAttPct").textContent = `${data.attendance_summary.percentage}%`;
+                    document.getElementById("kpiAttDays").textContent =
+                        `${data.attendance_summary.present_days} Present / ${data.attendance_summary.total_days} Working Days`;
+                    recentAttendance = (data.attendance_summary.recent || []).map(r => ({
+                        date: r.date,
+                        day: new Date(r.date).toLocaleDateString("en-US", { weekday: "long" }),
+                        status: r.status
+                    }));
+                }
+                feeReceipts = (data.receipts || []).map((r, i) => ({
+                    receipt_no: r.receipt_no,
+                    installment: `Fee Payment #${data.receipts.length - i}`,
+                    date: r.date,
+                    mode: r.mode,
+                    amount: r.amount
+                }));
+                examResults = data.marks || [];
+            } catch (_) {}
+
+            try {
+                const liveNotices = await apiRequest("/operations/notices", "GET");
+                if (Array.isArray(liveNotices)) {
+                    schoolNotices = liveNotices.map(n => ({
+                        title: n.title,
+                        category: n.target_audience,
+                        date: n.date,
+                        body: n.body
+                    }));
+                }
+            } catch (_) {}
+
+            renderOverviewAttendance();
+            renderPerformanceTable();
+            renderReceipts();
+            renderNotices();
+            initCharts();
+        }
+
+        loadParentPortalData();
+    </script>
+</body>
+</html>

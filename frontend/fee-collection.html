@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduFlow CRM — Fee Collection & Receipt Desk</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f1f5f9; color: #1e293b; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+    <div class="max-w-6xl mx-auto p-4 md:p-6 space-y-6">
+        <!-- 1. TOP SCHOOL DETAILS BAR -->
+        <header class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center overflow-hidden shrink-0">
+                    <img id="hdrSchoolLogo" src="" alt="School Logo" class="hidden w-full h-full object-contain p-1">
+                    <i id="hdrSchoolIcon" class="fa-solid fa-graduation-cap text-indigo-600 text-2xl"></i>
+                </div>
+                <div>
+                    <h1 id="hdrSchoolName" class="text-xl font-extrabold text-slate-900 tracking-tight">EduFlow CRM</h1>
+                    <p id="hdrSchoolTagline" class="text-xs font-medium text-indigo-600"></p>
+                    <p id="hdrSchoolAddress" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <button onclick="goBackToDashboard()" class="border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium px-4 py-2 rounded-lg transition flex items-center gap-2">
+                    <i class="fa-solid fa-arrow-left text-xs"></i> Back to Dashboard
+                </button>
+            </div>
+        </header>
+
+        <!-- 2. SEARCH & FILTER STUDENTS BAR -->
+        <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h2 class="text-sm font-bold text-slate-700">Search & Select Student</h2>
+                <span class="text-xs text-slate-400">Filter by Session, Class, Section or Name</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Academic Year</label>
+                    <select id="fltSession" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="">-- All Years --</option>
+                    </select>
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Class</label>
+                    <select id="fltClass" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="">-- All Classes --</option>
+                    </select>
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Section</label>
+                    <select id="fltSection" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="">-- All Sections --</option>
+                    </select>
+                </div>
+
+                <div class="md:col-span-4">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Student Name</label>
+                    <input type="text" id="fltName" placeholder="Type at least 2 letters..."
+                        class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+
+                <div class="md:col-span-2 flex items-center gap-2">
+                    <button type="button" onclick="searchStudentsForFee()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2 px-3 rounded-lg transition">
+                        <i class="fa-solid fa-filter text-xs mr-1"></i> Filter
+                    </button>
+                    <button type="button" onclick="clearSearchDropdown()" class="border border-slate-300 hover:bg-slate-50 text-slate-600 text-sm py-2 px-2.5 rounded-lg">
+                        <i class="fa-solid fa-rotate-left text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="matchingStudentsBox" class="hidden pt-2 border-t border-slate-100">
+                <p class="text-xs font-semibold text-slate-500 mb-2">Select a student from matching results:</p>
+                <div id="matchingStudentsList" class="flex flex-wrap gap-2"></div>
+            </div>
+        </section>
+
+        <div id="toast" class="hidden fixed bottom-6 right-6 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-lg text-sm z-50 flex items-center gap-3">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toastMsg">Completed</span>
+        </div>
+
+        <!-- MAIN FEE COLLECTION WORKSPACE -->
+        <div id="feeWorkspace" class="hidden space-y-6">
+            <!-- 3. SUBMIT FEE PAYMENT CARD -->
+            <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-slate-900 text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 font-bold text-base">
+                        <i class="fa-solid fa-credit-card text-sky-400"></i>
+                        <span>Submit Fee Payment</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="stuAdmBadge" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs font-mono px-3 py-1 rounded-md">ADM-000000</span>
+                        <span id="stuSessionClassBadge" class="bg-white text-slate-900 text-xs font-bold px-3.5 py-1 rounded-md shadow-sm">2026-27 | Class - Section</span>
+                    </div>
+                </div>
+
+                <div class="p-6 space-y-6">
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 pb-5 border-b border-slate-100 text-sm">
+                        <div>
+                            <p class="text-xs font-bold text-slate-700">Student Name:</p>
+                            <p id="credStudentName" class="font-bold text-blue-600 mt-0.5 text-base">—</p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-700">Father's Name:</p>
+                            <p id="credFatherName" class="text-slate-700 mt-0.5">—</p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-700">Class & Section:</p>
+                            <p id="credClassSection" class="text-slate-700 mt-0.5">—</p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-700">Address / Village:</p>
+                            <p id="credAddress" class="text-slate-700 mt-0.5">—</p>
+                        </div>
+                    </div>
+
+                    <form id="submitFeeForm" class="space-y-5">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-rose-600 mb-1.5">Select Month *</label>
+                                <select id="feeMonthSelect" onchange="onFeeMonthSelected()" required class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="">-- Select Month --</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5">Discount at Collection Time (₹)</label>
+                                <input type="number" step="0.01" min="0" id="collectionDiscountInput" value="0"
+                                    oninput="sanitizeNonNegative(this); recalculatePayableNow();"
+                                    class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5">Payment Mode *</label>
+                                <select id="paymentModeSelect" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="Cash">Cash</option>
+                                    <option value="UPI">UPI / Online</option>
+                                    <option value="Bank Transfer">Bank Transfer</option>
+                                    <option value="Cheque">Cheque</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Fee Component Table -->
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-sm">
+                                <thead>
+                                    <tr class="bg-slate-200/80 text-slate-800 font-bold border-b border-slate-300">
+                                        <th class="py-3 px-4 text-left">Fee Component</th>
+                                        <th class="py-3 px-4 text-center">Total Fee (₹)</th>
+                                        <th class="py-3 px-4 text-center">Paid Till Date (₹)</th>
+                                        <th class="py-3 px-4 text-center">Remaining Balance (₹)</th>
+                                        <th class="py-3 px-4 text-right w-48">Amount to Pay (₹)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-200">
+                                    <tr>
+                                        <td class="py-3.5 px-4 font-bold text-slate-800">Admission Fee</td>
+                                        <td id="compAdmTotal" class="py-3.5 px-4 text-center text-slate-700">₹0.00</td>
+                                        <td id="compAdmPaid" class="py-3.5 px-4 text-center font-semibold text-emerald-600">₹0.00</td>
+                                        <td id="compAdmRem" class="py-3.5 px-4 text-center font-bold text-emerald-600">₹0.00</td>
+                                        <td class="py-2.5 px-4 text-right">
+                                            <input type="number" step="0.01" min="0" id="payAdmInput" value="0"
+                                                oninput="sanitizePayInput(this, 'admission'); recalculatePayableNow();"
+                                                class="w-36 text-right border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium">
+                                        </td>
+                                    </tr>
+
+                                    <tr>
+                                        <td class="py-3.5 px-4">
+                                            <span class="font-bold text-slate-800">Monthly Fee</span>
+                                            <span id="compMonRateHint" class="text-xs text-slate-400 ml-1">(Annualized)</span>
+                                        </td>
+                                        <td id="compMonTotal" class="py-3.5 px-4 text-center text-slate-700">₹0.00</td>
+                                        <td id="compMonPaid" class="py-3.5 px-4 text-center font-semibold text-emerald-600">₹0.00</td>
+                                        <td id="compMonRem" class="py-3.5 px-4 text-center font-bold text-rose-600">₹0.00</td>
+                                        <td class="py-2.5 px-4 text-right">
+                                            <input type="number" step="0.01" min="0" id="payMonInput" value="0"
+                                                oninput="sanitizePayInput(this, 'monthly'); recalculatePayableNow();"
+                                                class="w-36 text-right border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium">
+                                        </td>
+                                    </tr>
+
+                                    <tr>
+                                        <td class="py-3.5 px-4 font-bold text-slate-800">Exam / Paper Fee</td>
+                                        <td id="compExamTotal" class="py-3.5 px-4 text-center text-slate-700">₹0.00</td>
+                                        <td id="compExamPaid" class="py-3.5 px-4 text-center font-semibold text-emerald-600">₹0.00</td>
+                                        <td id="compExamRem" class="py-3.5 px-4 text-center font-bold text-emerald-600">₹0.00</td>
+                                        <td class="py-2.5 px-4 text-right">
+                                            <input type="number" step="0.01" min="0" id="payExamInput" value="0"
+                                                oninput="sanitizePayInput(this, 'exam'); recalculatePayableNow();"
+                                                class="w-36 text-right border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium">
+                                        </td>
+                                    </tr>
+
+                                    <tr>
+                                        <td class="py-3.5 px-4 font-bold text-slate-800">Other Fee</td>
+                                        <td id="compOtherTotal" class="py-3.5 px-4 text-center text-slate-700">₹0.00</td>
+                                        <td id="compOtherPaid" class="py-3.5 px-4 text-center font-semibold text-emerald-600">₹0.00</td>
+                                        <td id="compOtherRem" class="py-3.5 px-4 text-center font-bold text-emerald-600">₹0.00</td>
+                                        <td class="py-2.5 px-4 text-right">
+                                            <input type="number" step="0.01" min="0" id="payOtherInput" value="0"
+                                                oninput="sanitizePayInput(this, 'other'); recalculatePayableNow();"
+                                                class="w-36 text-right border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium">
+                                        </td>
+                                    </tr>
+
+                                    <tr>
+                                        <td class="py-3.5 px-4 font-bold text-slate-800">Transport Fee</td>
+                                        <td id="compTransTotal" class="py-3.5 px-4 text-center text-slate-700">₹0.00</td>
+                                        <td id="compTransPaid" class="py-3.5 px-4 text-center font-semibold text-emerald-600">₹0.00</td>
+                                        <td id="compTransRem" class="py-3.5 px-4 text-center font-bold text-emerald-600">₹0.00</td>
+                                        <td class="py-2.5 px-4 text-right">
+                                            <input type="number" step="0.01" min="0" id="payTransInput" value="0"
+                                                oninput="sanitizePayInput(this, 'transport'); recalculatePayableNow();"
+                                                class="w-36 text-right border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium">
+                                        </td>
+                                    </tr>
+                                </tbody>
+                                <tfoot>
+                                    <tr class="bg-slate-50 border-t border-slate-200 text-xs text-slate-600">
+                                        <td colspan="4" class="py-2 px-4 text-right font-semibold">Subtotal (All Selected Components):</td>
+                                        <td id="subtotalPayDisplay" class="py-2 px-4 text-right font-bold text-slate-800">₹0.00</td>
+                                    </tr>
+                                    <tr class="bg-slate-50 text-xs text-indigo-700">
+                                        <td colspan="4" class="py-2 px-4 text-right font-semibold">Collection Discount:</td>
+                                        <td id="discountPayDisplay" class="py-2 px-4 text-right font-bold">- ₹0.00</td>
+                                    </tr>
+                                    <tr class="bg-emerald-50 border-t border-emerald-200">
+                                        <td colspan="4" class="py-3.5 px-4 text-right font-bold text-slate-800 text-base">
+                                            Total Fee Amount to Pay Now (After Discount):
+                                        </td>
+                                        <td id="totalPayNowDisplay" class="py-3.5 px-4 text-right font-extrabold text-emerald-700 text-lg">₹0.00</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+
+                        <button type="submit" id="submitFeeBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow-sm transition text-sm">
+                            Submit Fee
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- 4. CUMULATIVE ANNUAL FEE SUMMARY STRIP -->
+            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold uppercase text-slate-400">Total Fee (Academic + Transport)</p>
+                    <h3 id="cumGrossTotal" class="text-xl font-bold text-slate-800 mt-1">₹0.00</h3>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold uppercase text-slate-400">Total Discount Given</p>
+                    <h3 id="cumDiscountTotal" class="text-xl font-bold text-indigo-600 mt-1">₹0.00</h3>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-emerald-200 shadow-sm bg-emerald-50/30">
+                    <p class="text-xs font-semibold uppercase text-emerald-700">Cumulative Paid (All Months)</p>
+                    <h3 id="cumPaidTotal" class="text-xl font-extrabold text-emerald-600 mt-1">₹0.00</h3>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-rose-200 shadow-sm bg-rose-50/30">
+                    <p class="text-xs font-semibold uppercase text-rose-700">Cumulative Remaining Due</p>
+                    <h3 id="cumRemainingTotal" class="text-xl font-extrabold text-rose-600 mt-1">₹0.00</h3>
+                </div>
+            </section>
+
+            <!-- 5. FEE HISTORY & PDF SLIPS -->
+            <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 font-bold text-slate-700 text-base">
+                        <i class="fa-solid fa-receipt text-amber-500"></i>
+                        <span>Fee Records for: <span id="historyStudentName" class="text-slate-900">—</span></span>
+                    </div>
+
+                    <button type="button" onclick="printAllMonthsSlip()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow-sm flex items-center gap-2 transition">
+                        <i class="fa-solid fa-file-pdf"></i> Download All Months Slip
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-sm">
+                        <thead>
+                            <tr class="bg-slate-900 text-white text-xs uppercase tracking-wider">
+                                <th class="py-3 px-4">#</th>
+                                <th class="py-3 px-4">Receipt No</th>
+                                <th class="py-3 px-4">Month</th>
+                                <th class="py-3 px-4">Transport</th>
+                                <th class="py-3 px-4">Discount</th>
+                                <th class="py-3 px-4">Total Paid</th>
+                                <th class="py-3 px-4">Collected By</th>
+                                <th class="py-3 px-4">Date</th>
+                                <th class="py-3 px-4 text-center">Receipt</th>
+                                <th class="py-3 px-4 text-center">Correction / Edit</th>
+                            </tr>
+                        </thead>
+                        <tbody id="feeHistoryBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <div id="noStudentSelectedBox" class="bg-white rounded-xl border border-dashed border-slate-300 p-12 text-center text-slate-400 text-sm">
+            Use the <strong>Search & Select Student</strong> bar above and click <strong>Filter</strong> to open a student's fee structure and payment history.
+        </div>
+    </div>
+
+    <!-- EDIT FEE TRANSACTION MODAL -->
+    <div id="editTxModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+            <div class="flex justify-between items-center border-b pb-3">
+                <h3 id="editTxModalTitle" class="font-bold text-lg text-slate-800">Edit Fee Receipt</h3>
+                <button onclick="closeEditTxModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <form id="editTxForm" class="mt-4 space-y-4 text-sm">
+                <input type="hidden" id="editTxId" value="">
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-medium mb-1">Fee Month *</label>
+                        <select id="editTxMonth" required class="w-full border rounded-lg px-3 py-2 bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block font-medium mb-1">Payment Mode *</label>
+                        <select id="editTxMode" class="w-full border rounded-lg px-3 py-2 bg-white">
+                            <option value="Cash">Cash</option>
+                            <option value="UPI">UPI / Online</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Cheque">Cheque</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block font-medium mb-1">Admission Paid (₹)</label>
+                        <input type="number" step="0.01" min="0" id="editTxAdm" oninput="sanitizeNonNegative(this)" class="w-full border bg-white rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block font-medium mb-1">Monthly Paid (₹)</label>
+                        <input type="number" step="0.01" min="0" id="editTxMon" oninput="sanitizeNonNegative(this)" class="w-full border bg-white rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block font-medium mb-1">Exam Paid (₹)</label>
+                        <input type="number" step="0.01" min="0" id="editTxExam" oninput="sanitizeNonNegative(this)" class="w-full border bg-white rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block font-medium mb-1">Other Paid (₹)</label>
+                        <input type="number" step="0.01" min="0" id="editTxOther" oninput="sanitizeNonNegative(this)" class="w-full border bg-white rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block font-medium mb-1">Transport Paid (₹)</label>
+                        <input type="number" step="0.01" min="0" id="editTxTrans" oninput="sanitizeNonNegative(this)" class="w-full border bg-white rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block font-medium mb-1">Discount Given (₹)</label>
+                        <input type="number" step="0.01" min="0" id="editTxDiscount" oninput="sanitizeNonNegative(this)" class="w-full border bg-white rounded-lg px-3 py-2">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeEditTxModal()" class="px-4 py-2 rounded-lg border border-slate-300 font-medium text-slate-600">Cancel</button>
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-semibold">Update Receipt</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/api.js?v=3"></script>
+    <script src="js/auth.js?v=2"></script>
+    <script>
+        const currentUser = checkAuth(["admin", "user"]);
+
+        let schoolProfile = {
+            school_name: "EduFlow CRM",
+            tagline: "",
+            address: "",
+            logo_url: ""
+        };
+        let allLedgerStudents = [];
+        let activeFeeData = null;
+
+        const ACADEMIC_MONTHS = [
+            "April", "May", "June", "July", "August", "September",
+            "October", "November", "December", "January", "February", "March"
+        ];
+
+        function goBackToDashboard() {
+            const role = localStorage.getItem("crm_role");
+            window.location.href = role === "admin" ? "admin-dashboard.html" : "user-dashboard.html";
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById("toast");
+            document.getElementById("toastMsg").textContent = msg;
+            t.classList.remove("hidden");
+            setTimeout(() => t.classList.add("hidden"), 3200);
+        }
+
+        function sanitizeNonNegative(inputEl) {
+            if (Number(inputEl.value) < 0) inputEl.value = 0;
+        }
+
+        function sanitizePayInput(inputEl, compKey) {
+            sanitizeNonNegative(inputEl);
+            if (!activeFeeData) return;
+            const maxAllowed = Number(activeFeeData.components[compKey]?.remaining || 0);
+            if (Number(inputEl.value) > maxAllowed) {
+                inputEl.value = maxAllowed.toFixed(2);
+                showToast(`Cannot exceed remaining balance of ₹${maxAllowed.toFixed(2)}`);
+            }
+        }
+
+        function recalculatePayableNow() {
+            const adm = Math.max(Number(document.getElementById("payAdmInput").value || 0), 0);
+            const mon = Math.max(Number(document.getElementById("payMonInput").value || 0), 0);
+            const exam = Math.max(Number(document.getElementById("payExamInput").value || 0), 0);
+            const other = Math.max(Number(document.getElementById("payOtherInput").value || 0), 0);
+            const trans = Math.max(Number(document.getElementById("payTransInput").value || 0), 0);
+            const gross = adm + mon + exam + other + trans;
+
+            let discount = Math.max(Number(document.getElementById("collectionDiscountInput").value || 0), 0);
+            if (discount > gross) {
+                discount = gross;
+                document.getElementById("collectionDiscountInput").value = gross.toFixed(2);
+            }
+
+            const netNow = Math.max(gross - discount, 0);
+            document.getElementById("subtotalPayDisplay").textContent = `₹${gross.toFixed(2)}`;
+            document.getElementById("discountPayDisplay").textContent = `- ₹${discount.toFixed(2)}`;
+            document.getElementById("totalPayNowDisplay").textContent = `₹${netNow.toFixed(2)}`;
+        }
+
+        function onFeeMonthSelected() {
+            if (!activeFeeData) return;
+            const selectedMonth = document.getElementById("feeMonthSelect").value;
+            const tr = activeFeeData.components.transport || { remaining: 0, monthly_rate: 0, selected_months: [] };
+            const transInput = document.getElementById("payTransInput");
+
+            if (!transInput.disabled) {
+                if (!selectedMonth) {
+                    transInput.value = Math.min(Number(tr.monthly_rate || 0), Number(tr.remaining || 0)).toFixed(1);
+                } else {
+                    const monthOnly = selectedMonth.split(" ")[0];
+                    const assignedMonths = tr.selected_months || [];
+                    const isAssignedMonth = assignedMonths.includes(selectedMonth) || assignedMonths.includes(monthOnly);
+                    transInput.value = isAssignedMonth
+                        ? Math.min(Number(tr.monthly_rate || 0), Number(tr.remaining || 0)).toFixed(1)
+                        : "0.0";
+                }
+            }
+            recalculatePayableNow();
+        }
+
+        async function loadSchoolHeader() {
+            try {
+                const res = await fetch("/api/academic/school-profile");
+                if (res.ok) schoolProfile = await res.json();
+            } catch (_) {}
+
+            document.getElementById("hdrSchoolName").textContent = schoolProfile.school_name || "EduFlow CRM";
+            if (schoolProfile.tagline) document.getElementById("hdrSchoolTagline").textContent = schoolProfile.tagline;
+            if (schoolProfile.address) document.getElementById("hdrSchoolAddress").textContent = schoolProfile.address;
+            if (schoolProfile.logo_url) {
+                const img = document.getElementById("hdrSchoolLogo");
+                img.src = schoolProfile.logo_url;
+                img.classList.remove("hidden");
+                document.getElementById("hdrSchoolIcon").classList.add("hidden");
+            }
+        }
+
+        async function loadFilterOptions() {
+            try {
+                const sessions = await apiRequest("/academic/sessions", "GET");
+                document.getElementById("fltSession").innerHTML = `<option value="">-- All Years --</option>` +
+                    sessions.map(s => `<option value="${s.year_label}">${s.year_label}</option>`).join("");
+            } catch (_) {}
+
+            try {
+                const classes = await apiRequest("/academic/classes", "GET");
+                document.getElementById("fltClass").innerHTML = `<option value="">-- All Classes --</option>` +
+                    classes.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+            } catch (_) {}
+
+            try {
+                const sections = await apiRequest("/academic/sections", "GET");
+                document.getElementById("fltSection").innerHTML = `<option value="">-- All Sections --</option>` +
+                    sections.map(sec => `<option value="${sec.id}">${sec.name}</option>`).join("");
+            } catch (_) {}
+
+            try {
+                allLedgerStudents = await apiRequest("/fees/ledger", "GET");
+            } catch (_) {
+                allLedgerStudents = [];
+            }
+        }
+
+        function searchStudentsForFee() {
+            const yr = document.getElementById("fltSession").value;
+            const cls = document.getElementById("fltClass").value;
+            const sec = document.getElementById("fltSection").value;
+            const nameQ = document.getElementById("fltName").value.trim().toLowerCase();
+
+            if (!yr && !cls && !sec && nameQ.length < 2) {
+                return showToast("Select Session / Class / Section or type at least 2 letters in Student Name.");
+            }
+
+            const matches = allLedgerStudents.filter(s => {
+                const mYr = !yr || s.academic_year === yr;
+                const mCls = !cls || String(s.class_id) === cls;
+                const mSec = !sec || String(s.section_id) === sec;
+                const mName = nameQ.length < 2 || s.full_name.toLowerCase().includes(nameQ) || s.admission_no.toLowerCase().includes(nameQ);
+                return mYr && mCls && mSec && mName;
+            });
+
+            const box = document.getElementById("matchingStudentsBox");
+            const list = document.getElementById("matchingStudentsList");
+            box.classList.remove("hidden");
+
+            if (!matches.length) {
+                list.innerHTML = `<span class="text-xs text-rose-500 font-medium">No matching students found.</span>`;
+                return;
+            }
+
+            list.innerHTML = matches.map(s => `
+                <button type="button" onclick="loadStudentFeeWorkspace(${s.student_id})"
+                    class="px-3.5 py-2 rounded-lg border text-xs font-semibold transition flex items-center gap-2 ${activeFeeData && activeFeeData.student.id === s.student_id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 hover:bg-indigo-50 text-slate-800 border-slate-200'}">
+                    <span>${s.full_name}</span>
+                    <span class="opacity-75 font-mono">(${s.admission_no})</span>
+                    <span class="text-[11px] opacity-80">• ${s.batch}</span>
+                </button>
+            `).join("");
+
+            if (matches.length === 1) loadStudentFeeWorkspace(matches[0].student_id);
+        }
+
+        function clearSearchDropdown() {
+            document.getElementById("fltSession").value = "";
+            document.getElementById("fltClass").value = "";
+            document.getElementById("fltSection").value = "";
+            document.getElementById("fltName").value = "";
+            document.getElementById("matchingStudentsBox").classList.add("hidden");
+        }
+
+        function buildMonthOptionsHtml(sessionLabel, paidMonthsSet = new Set()) {
+            const startYear = (sessionLabel || "2026").split("-")[0].trim();
+            const nextYear = String((Number(startYear) + 1) || "2027");
+
+            return `<option value="">-- Select Month --</option>` + ACADEMIC_MONTHS.map((m, idx) => {
+                const yrSuffix = idx < 9 ? startYear : nextYear;
+                const label = `${m} ${yrSuffix}`;
+                const paidTag = paidMonthsSet.has(label) ? " (Paid)" : "";
+                return `<option value="${label}">${label}${paidTag}</option>`;
+            }).join("");
+        }
+
+        function applyRemainingColor(el, amount) {
+            el.textContent = `₹${Number(amount).toFixed(2)}`;
+            if (Number(amount) > 0) {
+                el.classList.remove("text-emerald-600");
+                el.classList.add("text-rose-600");
+            } else {
+                el.classList.remove("text-rose-600");
+                el.classList.add("text-emerald-600");
+            }
+        }
+
+        function configureComponentInput(inputEl, remAmount, defaultVal = 0) {
+            const rem = Number(remAmount || 0);
+            inputEl.max = rem;
+            if (rem <= 0) {
+                inputEl.value = "0.0";
+                inputEl.disabled = true;
+                inputEl.classList.add("bg-slate-200/70", "text-slate-400", "cursor-not-allowed");
+                inputEl.classList.remove("bg-white", "text-slate-800");
+            } else {
+                inputEl.disabled = false;
+                inputEl.value = defaultVal > 0 ? Math.min(defaultVal, rem).toFixed(1) : "0.0";
+                inputEl.classList.remove("bg-slate-200/70", "text-slate-400", "cursor-not-allowed");
+                inputEl.classList.add("bg-white", "text-slate-800");
+            }
+        }
+
+        async function loadStudentFeeWorkspace(studentId) {
+            try {
+                const data = await apiRequest(`/fees/student/${studentId}`, "GET");
+                activeFeeData = data;
+
+                const url = new URL(window.location);
+                url.searchParams.set("student_id", studentId);
+                window.history.replaceState({}, "", url);
+
+                document.getElementById("noStudentSelectedBox").classList.add("hidden");
+                document.getElementById("feeWorkspace").classList.remove("hidden");
+
+                const st = data.student;
+                document.getElementById("stuAdmBadge").textContent = st.admission_no;
+                document.getElementById("stuSessionClassBadge").textContent = `${st.academic_year} | ${st.batch_name}`;
+                document.getElementById("credStudentName").textContent = st.full_name;
+                document.getElementById("credFatherName").textContent = st.father_name;
+                document.getElementById("credClassSection").textContent = `${st.batch_name} (${st.academic_year})`;
+                document.getElementById("credAddress").textContent = st.address || "—";
+                document.getElementById("historyStudentName").textContent = st.full_name;
+
+                const paidMonths = new Set(data.transactions.map(t => t.fee_month));
+                document.getElementById("feeMonthSelect").innerHTML = buildMonthOptionsHtml(st.academic_year, paidMonths);
+                document.getElementById("collectionDiscountInput").value = 0;
+
+                const c = data.components;
+                document.getElementById("compAdmTotal").textContent = `₹${c.admission.total.toFixed(2)}`;
+                document.getElementById("compAdmPaid").textContent = `₹${c.admission.paid.toFixed(2)}`;
+                applyRemainingColor(document.getElementById("compAdmRem"), c.admission.remaining);
+                configureComponentInput(document.getElementById("payAdmInput"), c.admission.remaining, 0);
+
+                document.getElementById("compMonRateHint").textContent = c.monthly.monthly_rate > 0
+                    ? `(₹${c.monthly.monthly_rate.toFixed(0)}/mo × 12)`
+                    : `(Annualized)`;
+                document.getElementById("compMonTotal").textContent = `₹${c.monthly.total.toFixed(2)}`;
+                document.getElementById("compMonPaid").textContent = `₹${c.monthly.paid.toFixed(2)}`;
+                applyRemainingColor(document.getElementById("compMonRem"), c.monthly.remaining);
+                configureComponentInput(document.getElementById("payMonInput"), c.monthly.remaining, c.monthly.monthly_rate);
+
+                document.getElementById("compExamTotal").textContent = `₹${c.exam.total.toFixed(2)}`;
+                document.getElementById("compExamPaid").textContent = `₹${c.exam.paid.toFixed(2)}`;
+                applyRemainingColor(document.getElementById("compExamRem"), c.exam.remaining);
+                configureComponentInput(document.getElementById("payExamInput"), c.exam.remaining, 0);
+
+                document.getElementById("compOtherTotal").textContent = `₹${c.other.total.toFixed(2)}`;
+                document.getElementById("compOtherPaid").textContent = `₹${c.other.paid.toFixed(2)}`;
+                applyRemainingColor(document.getElementById("compOtherRem"), c.other.remaining);
+                configureComponentInput(document.getElementById("payOtherInput"), c.other.remaining, 0);
+
+                const tr = c.transport || { total: 0, paid: 0, remaining: 0, monthly_rate: 0 };
+                document.getElementById("compTransTotal").textContent = `₹${Number(tr.total || 0).toFixed(2)}`;
+                document.getElementById("compTransPaid").textContent = `₹${Number(tr.paid || 0).toFixed(2)}`;
+                applyRemainingColor(document.getElementById("compTransRem"), tr.remaining || 0);
+                configureComponentInput(document.getElementById("payTransInput"), tr.remaining || 0, tr.monthly_rate || 0);
+
+                recalculatePayableNow();
+
+                const sum = data.summary;
+                document.getElementById("cumGrossTotal").textContent = `₹${sum.gross_total.toFixed(2)}`;
+                document.getElementById("cumDiscountTotal").textContent = `₹${sum.total_discount.toFixed(2)}`;
+                document.getElementById("cumPaidTotal").textContent = `₹${sum.cumulative_paid.toFixed(2)}`;
+                document.getElementById("cumRemainingTotal").textContent = `₹${sum.cumulative_remaining.toFixed(2)}`;
+
+                renderFeeHistoryTable(data.transactions);
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        function renderFeeHistoryTable(transactions) {
+            const tbody = document.getElementById("feeHistoryBody");
+            if (!transactions || !transactions.length) {
+                tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-400">No fee payments recorded for this student yet.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = transactions.map((t, idx) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-4 font-semibold text-slate-600">${idx + 1}</td>
+                    <td class="py-3 px-4 font-mono text-xs text-indigo-600 font-semibold">${t.receipt_no}</td>
+                    <td class="py-3 px-4 font-bold text-slate-800">${t.fee_month}</td>
+                    <td class="py-3 px-4 text-sky-700 font-medium">₹${Number(t.transport_paid || 0).toFixed(2)}</td>
+                    <td class="py-3 px-4 text-indigo-600 font-medium">₹${Number(t.discount_given).toFixed(2)}</td>
+                    <td class="py-3 px-4 font-bold text-emerald-600">₹${Number(t.amount_paid).toFixed(2)}</td>
+                    <td class="py-3 px-4 text-xs text-slate-600">${t.payment_mode}</td>
+                    <td class="py-3 px-4 text-slate-700">${t.collected_by}</td>
+                    <td class="py-3 px-4 text-xs text-slate-600">${t.date_str}</td>
+                    <td class="py-3 px-4 text-center">
+                        <button type="button" onclick="printSingleMonthSlip(${t.id})"
+                            class="inline-flex items-center gap-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-xs">
+                            <i class="fa-solid fa-file-pdf text-rose-500"></i> PDF
+                        </button>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <button type="button" onclick="openEditTxModal(${t.id})"
+                            class="bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-bold px-3.5 py-1.5 rounded-lg shadow-xs">
+                            Edit
+                        </button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        document.getElementById("submitFeeForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (!activeFeeData) return;
+
+            const feeMonth = document.getElementById("feeMonthSelect").value;
+            if (!feeMonth) return showToast("Please select a Month before submitting!");
+
+            const adm = Math.max(Number(document.getElementById("payAdmInput").value || 0), 0);
+            const mon = Math.max(Number(document.getElementById("payMonInput").value || 0), 0);
+            const exam = Math.max(Number(document.getElementById("payExamInput").value || 0), 0);
+            const other = Math.max(Number(document.getElementById("payOtherInput").value || 0), 0);
+            const trans = Math.max(Number(document.getElementById("payTransInput").value || 0), 0);
+            const discount = Math.max(Number(document.getElementById("collectionDiscountInput").value || 0), 0);
+
+            if (adm + mon + exam + other + trans <= 0) {
+                return showToast("Enter at least one fee component amount greater than ₹0.");
+            }
+
+            try {
+                const res = await apiRequest("/fees/collect", "POST", {
+                    student_id: activeFeeData.student.id,
+                    fee_month: feeMonth,
+                    admission_paid: adm,
+                    monthly_paid: mon,
+                    exam_paid: exam,
+                    other_paid: other,
+                    transport_paid: trans,
+                    discount_given: discount,
+                    payment_mode: document.getElementById("paymentModeSelect").value
+                });
+                showToast(`${res.message} (Receipt: ${res.receipt_no})`);
+                await loadFilterOptions();
+                await loadStudentFeeWorkspace(activeFeeData.student.id);
+            } catch (err) {
+                showToast(err.message);
+            }
+        });
+
+        function openEditTxModal(txId) {
+            if (!activeFeeData) return;
+            const tx = activeFeeData.transactions.find(item => item.id === txId);
+            if (!tx) return;
+
+            document.getElementById("editTxId").value = tx.id;
+            document.getElementById("editTxModalTitle").textContent = `Edit Receipt — ${tx.receipt_no}`;
+            document.getElementById("editTxMonth").innerHTML = buildMonthOptionsHtml(activeFeeData.student.academic_year);
+            document.getElementById("editTxMonth").value = tx.fee_month;
+            document.getElementById("editTxMode").value = tx.payment_mode || "Cash";
+
+            document.getElementById("editTxAdm").value = tx.admission_paid;
+            document.getElementById("editTxMon").value = tx.monthly_paid;
+            document.getElementById("editTxExam").value = tx.exam_paid;
+            document.getElementById("editTxOther").value = tx.other_paid;
+            document.getElementById("editTxTrans").value = tx.transport_paid || 0;
+            document.getElementById("editTxDiscount").value = tx.discount_given;
+
+            document.getElementById("editTxModal").classList.remove("hidden");
+        }
+
+        function closeEditTxModal() {
+            document.getElementById("editTxModal").classList.add("hidden");
+        }
+
+        document.getElementById("editTxForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const txId = document.getElementById("editTxId").value;
+
+            try {
+                const res = await apiRequest(`/fees/transactions/${txId}`, "PUT", {
+                    fee_month: document.getElementById("editTxMonth").value,
+                    payment_mode: document.getElementById("editTxMode").value,
+                    admission_paid: Math.max(Number(document.getElementById("editTxAdm").value || 0), 0),
+                    monthly_paid: Math.max(Number(document.getElementById("editTxMon").value || 0), 0),
+                    exam_paid: Math.max(Number(document.getElementById("editTxExam").value || 0), 0),
+                    other_paid: Math.max(Number(document.getElementById("editTxOther").value || 0), 0),
+                    transport_paid: Math.max(Number(document.getElementById("editTxTrans").value || 0), 0),
+                    discount_given: Math.max(Number(document.getElementById("editTxDiscount").value || 0), 0)
+                });
+                closeEditTxModal();
+                showToast(res.message);
+                await loadFilterOptions();
+                await loadStudentFeeWorkspace(activeFeeData.student.id);
+            } catch (err) {
+                showToast(err.message);
+            }
+        });
+
+        // ==========================================
+        // DIRECT PDF SLIP GENERATOR (HTML2CANVAS + JSPDF)
+        // ==========================================
+
+        function slipSchoolBannerHtml(subHeadingText) {
+            const initial = (schoolProfile.school_name || "S")[0].toUpperCase();
+            const logoHtml = schoolProfile.logo_url
+                ? `<img id="pdfLogoImg" src="${schoolProfile.logo_url}" crossorigin="anonymous" style="width:66px;height:66px;object-fit:contain;border-radius:50%;border:1px solid #cbd5e1;padding:2px;background:#ffffff;">`
+                : `<div style="width:60px;height:60px;border-radius:50%;background:#eff6ff;border:2px solid #1e3a8a;display:flex;align-items:center;justify-content:center;font-weight:800;color:#1e3a8a;font-size:20px;">${initial}</div>`;
+
+            return `
+                <div style="text-align:center;margin-bottom:14px;">
+                    <div style="display:flex;align-items:center;justify-content:center;gap:14px;">
+                        ${logoHtml}
+                        <span style="font-size:24px;font-weight:900;color:#1e3a8a;letter-spacing:0.4px;text-transform:uppercase;">
+                            ${schoolProfile.school_name || "EduFlow CRM"}
+                        </span>
+                    </div>
+                    <div style="margin-top:6px;font-size:16px;font-weight:700;color:#64748b;">
+                        ${subHeadingText}
+                    </div>
+                </div>
+            `;
+        }
+
+        function dueColorHex(val) {
+            return Number(val) > 0 ? "#dc2626" : "#16a34a";
+        }
+
+        async function renderCanvasSafe(element) {
+            if (typeof html2canvas !== "function") {
+                throw new Error("html2canvas library not loaded");
+            }
+            try {
+                return await html2canvas(element, {
+                    scale: 2,
+                    useCORS: true,
+                    allowTaint: false,
+                    backgroundColor: "#ffffff",
+                    logging: false
+                });
+            } catch (_) {
+                const img = element.querySelector("#pdfLogoImg");
+                if (img) img.remove();
+                return await html2canvas(element, {
+                    scale: 2,
+                    useCORS: false,
+                    allowTaint: true,
+                    backgroundColor: "#ffffff",
+                    logging: false
+                });
+            }
+        }
+
+        async function exportElementToPdf(htmlString, fileName) {
+            const holder = document.createElement("div");
+            holder.style.cssText = "position:fixed;inset:0;z-index:99999;background:#ffffff;overflow:auto;padding:20px;";
+            const box = document.createElement("div");
+            box.style.cssText = "max-width:780px;margin:0 auto;background:#ffffff;color:#0f172a;font-family:Arial,Helvetica,sans-serif;";
+            box.innerHTML = htmlString;
+            holder.appendChild(box);
+            document.body.appendChild(holder);
+
+            const logoEl = box.querySelector("#pdfLogoImg");
+            if (logoEl && !logoEl.complete) {
+                await new Promise(res => {
+                    logoEl.onload = res;
+                    logoEl.onerror = res;
+                    setTimeout(res, 1500);
+                });
+            }
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+            try {
+                const canvas = await renderCanvasSafe(box);
+                if (!canvas || canvas.width === 0 || canvas.height === 0) {
+                    throw new Error("Captured canvas is empty");
+                }
+
+                const imgData = canvas.toDataURL("image/png");
+                const jsPdfCtor = window.jspdf && window.jspdf.jsPDF ? window.jspdf.jsPDF : null;
+
+                if (jsPdfCtor) {
+                    const pdf = new jsPdfCtor("p", "mm", "a4");
+                    const pageW = pdf.internal.pageSize.getWidth() - 16;
+                    const pageH = pdf.internal.pageSize.getHeight() - 16;
+                    const imgH = (canvas.height * pageW) / canvas.width;
+                    let heightLeft = imgH;
+                    let position = 8;
+
+                    pdf.addImage(imgData, "PNG", 8, position, pageW, imgH);
+                    heightLeft -= pageH;
+
+                    while (heightLeft > 0) {
+                        position = heightLeft - imgH + 8;
+                        pdf.addPage();
+                        pdf.addImage(imgData, "PNG", 8, position, pageW, imgH);
+                        heightLeft -= pageH;
+                    }
+                    pdf.save(fileName);
+                } else if (typeof html2pdf === "function") {
+                    await html2pdf()
+                        .set({
+                            margin: 8,
+                            filename: fileName,
+                            html2canvas: { scale: 2, backgroundColor: "#ffffff" },
+                            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+                        })
+                        .from(box)
+                        .save();
+                } else {
+                    throw new Error("PDF generator library not loaded");
+                }
+
+                showToast(`Downloaded ${fileName}`);
+            } catch (err) {
+                showToast(`PDF export error: ${err.message}`);
+            } finally {
+                holder.remove();
+            }
+        }
+
+        // MONTH-WISE FEE RECEIPT / PAYMENT SLIP
+        async function printSingleMonthSlip(txId) {
+            if (!activeFeeData) return;
+            const tx = activeFeeData.transactions.find(item => item.id === txId);
+            if (!tx) return;
+
+            const st = activeFeeData.student;
+            const parts = (st.batch_name || "").split(" - ");
+            const clsText = parts[0] || st.batch_name;
+            const secText = parts[1] || "—";
+            const receiptDate = (tx.date_str || "").split(" ")[0] || new Date().toLocaleDateString("en-GB").replace(/\//g, "-");
+
+            const admPaid = Number(tx.admission_paid || 0);
+            const monPaid = Number(tx.monthly_paid || 0);
+            const examPaid = Number(tx.exam_paid || 0);
+            const otherPaid = Number(tx.other_paid || 0);
+            const transPaid = Number(tx.transport_paid || 0);
+            const discountGiven = Number(tx.discount_given || 0);
+            const totalPaid = Number(tx.amount_paid || 0);
+
+            const html = `
+                <div style="background:#ffffff;color:#0f172a;padding:12px;">
+                    ${slipSchoolBannerHtml("Fee Receipt / Payment Slip")}
+
+                    <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:13px;border:1px solid #cbd5e1;">
+                        <tr>
+                            <td style="padding:7px 10px;border:1px solid #cbd5e1;background:#f8fafc;width:50%;"><strong>Academic Year:</strong> ${st.academic_year || "—"}</td>
+                            <td style="padding:7px 10px;border:1px solid #cbd5e1;background:#f8fafc;width:50%;"><strong>Receipt Date:</strong> ${receiptDate}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding:7px 10px;border:1px solid #cbd5e1;background:#f8fafc;"><strong>Student Name:</strong> ${st.full_name}</td>
+                            <td style="padding:7px 10px;border:1px solid #cbd5e1;background:#f8fafc;"><strong>Fee Month:</strong> ${tx.fee_month}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding:7px 10px;border:1px solid #cbd5e1;background:#f8fafc;"><strong>Class & Section:</strong> ${clsText} - ${secText}</td>
+                            <td style="padding:7px 10px;border:1px solid #cbd5e1;background:#f8fafc;"><strong>Father's Name:</strong> ${st.father_name}</td>
+                        </tr>
+                    </table>
+
+                    <table style="width:100%;border-collapse:collapse;font-size:13px;border:1px solid #1e3a8a;margin-bottom:36px;">
+                        <thead>
+                            <tr style="background:#1e3a8a;color:#ffffff;">
+                                <th style="padding:8px 12px;text-align:left;font-weight:700;">Fee Component</th>
+                                <th style="padding:8px 12px;text-align:right;font-weight:700;">Amount (INR)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;">Admission Fee</td>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;text-align:right;font-weight:600;">₹${admPaid.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;">Monthly Fee</td>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;text-align:right;font-weight:600;">₹${monPaid.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;">Exam / Paper Fee</td>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;text-align:right;font-weight:600;">₹${examPaid.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;">Other Fee</td>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;text-align:right;font-weight:600;">₹${otherPaid.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;">Transport Fee</td>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;text-align:right;font-weight:600;">₹${transPaid.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;">Discount Given</td>
+                                <td style="padding:8px 12px;border:1px solid #cbd5e1;text-align:right;font-weight:600;color:#4f46e5;">₹${discountGiven.toFixed(2)}</td>
+                            </tr>
+                            <tr style="background:#e2e8f0;font-weight:800;font-size:14px;">
+                                <td style="padding:9px 12px;border:1px solid #cbd5e1;">Total Fee Paid</td>
+                                <td style="padding:9px 12px;border:1px solid #cbd5e1;text-align:right;color:#16a34a;">₹${totalPaid.toFixed(2)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding-top:16px;font-size:13px;font-weight:700;color:#0f172a;">
+                        <span>Authorized Signature</span>
+                        <span>Parent / Guardian Signature</span>
+                    </div>
+                </div>
+            `;
+
+            const safeMonth = (tx.fee_month || "Receipt").replace(/\s+/g, "_");
+            await exportElementToPdf(html, `${st.admission_no}_${safeMonth}_${tx.receipt_no}.pdf`);
+        }
+
+        // CONSOLIDATED FEE STATEMENT SLIP (ALL MONTHS)
+        async function printAllMonthsSlip() {
+            if (!activeFeeData) return;
+            const st = activeFeeData.student;
+            const c = activeFeeData.components;
+            const sum = activeFeeData.summary;
+            const txs = [...(activeFeeData.transactions || [])].reverse();
+
+            const parts = (st.batch_name || "").split(" - ");
+            const clsText = parts[0] || st.batch_name;
+            const secText = parts[1] || "—";
+            const todayFormatted = new Date().toLocaleDateString("en-GB").replace(/\//g, "-");
+
+            const admTot = Number(c.admission.total || 0);
+            const admSub = Number(c.admission.paid || 0);
+            const admRem = Number(c.admission.remaining || 0);
+
+            const examTot = Number(c.exam.total || 0);
+            const examSub = Number(c.exam.paid || 0);
+            const examRem = Number(c.exam.remaining || 0);
+
+            const otherTot = Number(c.other.total || 0);
+            const otherSub = Number(c.other.paid || 0);
+            const otherRem = Number(c.other.remaining || 0);
+
+            const transTot = Number(c.transport?.total || 0);
+            const transSub = Number(c.transport?.paid || 0);
+            const transRem = Number(c.transport?.remaining || 0);
+
+            const compTotSum = admTot + examTot + otherTot + transTot;
+            const compSubSum = admSub + examSub + otherSub + transSub;
+            const compRemSum = admRem + examRem + otherRem + transRem;
+
+            const monthRowsHtml = txs.length
+                ? txs.map((t, i) => {
+                    const mAmt = Number(t.monthly_paid || 0) + Number(t.transport_paid || 0) || Number(t.amount_paid || 0);
+                    const subDate = (t.date_str || "").split(" ")[0] || "—";
+                    return `
+                        <tr>
+                            <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;">${i + 1}</td>
+                            <td style="padding:6px 10px;border:1px solid #cbd5e1;font-weight:600;">${t.fee_month}</td>
+                            <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;font-weight:700;color:#16a34a;">₹${mAmt.toFixed(2)}</td>
+                            <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;">${subDate}</td>
+                        </tr>`;
+                }).join("")
+                : `<tr><td colspan="4" style="padding:10px;border:1px solid #cbd5e1;text-align:center;color:#64748b;">No monthly fee submissions recorded yet.</td></tr>`;
+
+            const total12Tuition = Number(c.monthly.total || 0);
+            const totalMonthlySubmitted = Number(c.monthly.paid || 0);
+
+            const html = `
+                <div style="background:#ffffff;color:#0f172a;padding:10px;">
+                    ${slipSchoolBannerHtml("Consolidated Fee Statement Slip")}
+
+                    <table style="width:100%;border-collapse:collapse;margin-bottom:12px;font-size:12px;border:1px solid #cbd5e1;">
+                        <tr>
+                            <td style="padding:6px 10px;border:1px solid #cbd5e1;background:#f8fafc;width:50%;"><strong>Academic Year:</strong> ${st.academic_year || "—"}</td>
+                            <td style="padding:6px 10px;border:1px solid #cbd5e1;background:#f8fafc;width:50%;"><strong>Date of Statement:</strong> ${todayFormatted}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding:6px 10px;border:1px solid #cbd5e1;background:#f8fafc;"><strong>Student Name:</strong> ${st.full_name}</td>
+                            <td style="padding:6px 10px;border:1px solid #cbd5e1;background:#f8fafc;"><strong>Father's Name:</strong> ${st.father_name}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding:6px 10px;border:1px solid #cbd5e1;background:#f8fafc;"><strong>Class & Section:</strong> ${clsText} - ${secText}</td>
+                            <td style="padding:6px 10px;border:1px solid #cbd5e1;background:#f8fafc;"><strong>Mother's Name:</strong> ${st.mother_name || "—"}</td>
+                        </tr>
+                    </table>
+
+                    <table style="width:100%;border-collapse:collapse;font-size:12px;border:1px solid #1e3a8a;margin-bottom:14px;">
+                        <thead>
+                            <tr style="background:#1e3a8a;color:#ffffff;">
+                                <th style="padding:7px 10px;text-align:left;">Fee Component</th>
+                                <th style="padding:7px 10px;text-align:right;">Total</th>
+                                <th style="padding:7px 10px;text-align:right;">Submitted</th>
+                                <th style="padding:7px 10px;text-align:right;">Remaining Fee</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;">Admission Fee</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;">₹${admTot.toFixed(2)}</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:#16a34a;font-weight:700;">₹${admSub.toFixed(2)}</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:${dueColorHex(admRem)};font-weight:700;">₹${admRem.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;">Exam / Paper Fee</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;">₹${examTot.toFixed(2)}</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:#16a34a;font-weight:700;">₹${examSub.toFixed(2)}</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:${dueColorHex(examRem)};font-weight:700;">₹${examRem.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;">Other Fee</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;">₹${otherTot.toFixed(2)}</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:#16a34a;font-weight:700;">₹${otherSub.toFixed(2)}</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:${dueColorHex(otherRem)};font-weight:700;">₹${otherRem.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;">Transport Fee</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;">₹${transTot.toFixed(2)}</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:#16a34a;font-weight:700;">₹${transSub.toFixed(2)}</td>
+                                <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:${dueColorHex(transRem)};font-weight:700;">₹${transRem.toFixed(2)}</td>
+                            </tr>
+                            <tr style="background:#e2e8f0;font-weight:800;">
+                                <td style="padding:7px 10px;border:1px solid #cbd5e1;">Total Component Fees</td>
+                                <td style="padding:7px 10px;border:1px solid #cbd5e1;text-align:right;">₹${compTotSum.toFixed(2)}</td>
+                                <td style="padding:7px 10px;border:1px solid #cbd5e1;text-align:right;color:#16a34a;">₹${compSubSum.toFixed(2)}</td>
+                                <td style="padding:7px 10px;border:1px solid #cbd5e1;text-align:right;color:${dueColorHex(compRemSum)};">₹${compRemSum.toFixed(2)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div style="font-size:15px;font-weight:800;color:#1e3a8a;margin-bottom:8px;">Month-Wise Statement</div>
+
+                    <table style="width:100%;border-collapse:collapse;font-size:12px;border:1px solid #64748b;margin-bottom:14px;">
+                        <thead>
+                            <tr style="background:#64748b;color:#ffffff;">
+                                <th style="padding:7px 10px;text-align:center;width:48px;">#</th>
+                                <th style="padding:7px 10px;text-align:left;">Month</th>
+                                <th style="padding:7px 10px;text-align:right;">Fee Amount Paid</th>
+                                <th style="padding:7px 10px;text-align:center;">Fee Submission Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${monthRowsHtml}
+                            <tr style="background:#e2e8f0;font-weight:800;">
+                                <td style="padding:7px 10px;border:1px solid #cbd5e1;"></td>
+                                <td style="padding:7px 10px;border:1px solid #cbd5e1;">Total Monthly Fee Paid</td>
+                                <td style="padding:7px 10px;border:1px solid #cbd5e1;text-align:right;color:#16a34a;">₹${Number(sum.cumulative_paid || 0).toFixed(2)}</td>
+                                <td style="padding:7px 10px;border:1px solid #cbd5e1;"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <table style="width:100%;border-collapse:collapse;font-size:12px;border:1px solid #1e3a8a;margin-bottom:28px;">
+                        <tr>
+                            <td style="padding:7px 12px;border:1px solid #cbd5e1;font-weight:700;">Total Fee of 12 Months (Tuition):</td>
+                            <td style="padding:7px 12px;border:1px solid #cbd5e1;text-align:right;font-weight:800;">₹${total12Tuition.toFixed(2)}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding:7px 12px;border:1px solid #cbd5e1;font-weight:700;">Total Monthly Fee Submitted Till Date:</td>
+                            <td style="padding:7px 12px;border:1px solid #cbd5e1;text-align:right;font-weight:800;color:#16a34a;">₹${totalMonthlySubmitted.toFixed(2)}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding:7px 12px;border:1px solid #cbd5e1;font-weight:700;">Total Discount Given:</td>
+                            <td style="padding:7px 12px;border:1px solid #cbd5e1;text-align:right;font-weight:800;color:#4f46e5;">₹${Number(sum.total_discount || 0).toFixed(2)}</td>
+                        </tr>
+                        <tr style="background:#f8fafc;">
+                            <td style="padding:8px 12px;border:1px solid #cbd5e1;font-weight:800;">Cumulative Remaining Fee:</td>
+                            <td style="padding:8px 12px;border:1px solid #cbd5e1;text-align:right;font-weight:900;color:${dueColorHex(sum.cumulative_remaining)};">₹${Number(sum.cumulative_remaining || 0).toFixed(2)}</td>
+                        </tr>
+                    </table>
+
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding-top:14px;font-size:13px;font-weight:700;color:#0f172a;">
+                        <span>Authorized Signature</span>
+                        <span>Parent / Guardian Signature</span>
+                    </div>
+                </div>
+            `;
+
+            await exportElementToPdf(html, `${st.admission_no}_Consolidated_Fee_Statement.pdf`);
+        }
+
+        (async function init() {
+            await loadSchoolHeader();
+            await loadFilterOptions();
+            const params = new URLSearchParams(window.location.search);
+            const preselectedId = params.get("student_id");
+            if (preselectedId) {
+                await loadStudentFeeWorkspace(Number(preselectedId));
+            }
+        })();
+    </script>
+</body>
+</html>

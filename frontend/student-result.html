@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduFlow CRM — Student Progress Report Card</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; }
+        .hidden { display: none !important; }
+        .rc-table th, .rc-table td { border: 1px solid #94a3b8; padding: 5px 7px; font-size: 12px; }
+    </style>
+</head>
+<body class="p-4 md:p-6">
+
+    <div class="max-w-7xl mx-auto space-y-5">
+        <!-- Top Header -->
+        <header class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <button onclick="goBackPortal()" class="border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3.5 py-2 rounded-lg">
+                    <i class="fa-solid fa-arrow-left mr-1"></i> Back
+                </button>
+                <div>
+                    <h1 class="text-lg font-extrabold text-slate-900">Student Progress Report Card</h1>
+                    <p id="accessRoleHint" class="text-xs text-slate-500">Filter by Active Academic Year → Class → Section, then click Show Result</p>
+                </div>
+            </div>
+
+            <button type="button" onclick="downloadResultPdf()" id="downloadRcBtn" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-file-pdf"></i> Download Result PDF
+            </button>
+        </header>
+
+        <div id="toast" class="hidden fixed bottom-6 right-6 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-lg text-sm z-50 flex items-center gap-3">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toastMsg">Saved</span>
+        </div>
+
+        <!-- Cascading Filter Card: Active Academic Year -> Class -> Section -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <h2 class="text-sm font-bold text-slate-800">Filter Students by Academic Year, Class & Section</h2>
+                <span id="rcStudentCountBadge" class="text-xs font-semibold text-slate-500">Select filters to view students</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                <div class="md:col-span-3">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">1. Active Academic Year *</label>
+                    <select id="rcYearSelect" onchange="onRcYearChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="">-- Select Active Year --</option>
+                    </select>
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">2. Class *</label>
+                    <select id="rcBatchSelect" onchange="onRcBatchChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="">-- Select Class --</option>
+                    </select>
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">3. Section</label>
+                    <select id="rcSectionSelect" onchange="renderRcStudentsList()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="">-- All Sections --</option>
+                    </select>
+                </div>
+                <div class="md:col-span-3 flex items-center gap-2">
+                    <button type="button" onclick="renderRcStudentsList()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2 px-4 rounded-lg shadow-sm">
+                        <i class="fa-solid fa-filter mr-1"></i> Filter
+                    </button>
+                    <button type="button" onclick="resetRcFilters()" title="Reset" class="border border-slate-300 hover:bg-slate-50 text-slate-600 text-sm py-2 px-3 rounded-lg">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Matching Students Table -->
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs uppercase">
+                            <th class="py-3 px-4">#</th>
+                            <th class="py-3 px-4">Adm No</th>
+                            <th class="py-3 px-4">Student Name</th>
+                            <th class="py-3 px-4">Father's Name</th>
+                            <th class="py-3 px-4">Class & Section</th>
+                            <th class="py-3 px-4">Academic Year</th>
+                            <th class="py-3 px-4 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rcStudentsTableBody" class="divide-y divide-slate-100">
+                        <tr>
+                            <td colspan="7" class="py-8 text-center text-slate-400">
+                                Select an <strong>Active Academic Year</strong> and <strong>Class</strong> above to list students.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Editable Remarks & Promotion Strip -->
+        <form id="rcMetaForm" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <h2 class="text-sm font-bold text-slate-800">Edit Report Card Remarks, Rank & Promotion Details</h2>
+                <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-lg">
+                    Save Details
+                </button>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Character</label>
+                    <input type="text" id="metaCharacter" value="Good" class="w-full border rounded-lg px-2.5 py-1.5">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Discipline</label>
+                    <input type="text" id="metaDiscipline" value="Good" class="w-full border rounded-lg px-2.5 py-1.5">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Promoted To</label>
+                    <input type="text" id="metaPromotedTo" placeholder="e.g., 9th A" class="w-full border rounded-lg px-2.5 py-1.5">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Overall Rank</label>
+                    <input type="text" id="metaOverallRank" placeholder="e.g., 3rd" class="w-full border rounded-lg px-2.5 py-1.5">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Rank Term Ist</label>
+                    <input type="text" id="metaRankT1" class="w-full border rounded-lg px-2.5 py-1.5">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Remark Term Ist</label>
+                    <input type="text" id="metaRemarkT1" value="Good" class="w-full border rounded-lg px-2.5 py-1.5">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Rank Term IInd</label>
+                    <input type="text" id="metaRankT2" class="w-full border rounded-lg px-2.5 py-1.5">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Remark Term IInd</label>
+                    <input type="text" id="metaRemarkT2" value="Good" class="w-full border rounded-lg px-2.5 py-1.5">
+                </div>
+            </div>
+        </form>
+
+        <!-- REPORT CARD SHEET -->
+        <div id="reportCardWrapper" class="hidden overflow-x-auto">
+            <div id="reportCardSheet" style="width:1120px;margin:0 auto;background:#fff5f7;border:2px solid #9f1239;padding:18px;color:#0f172a;font-family:Arial,Helvetica,sans-serif;">
+                <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #9f1239;padding-bottom:10px;margin-bottom:10px;">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <img id="rcSchoolLogo" src="" crossorigin="anonymous" style="display:none;width:58px;height:58px;object-fit:contain;border-radius:50%;border:1px solid #cbd5e1;background:#fff;padding:2px;">
+                        <div>
+                            <div id="rcSchoolName" style="font-size:22px;font-weight:900;color:#881337;text-transform:uppercase;">EDUFLOW CRM</div>
+                            <div id="rcSchoolAddress" style="font-size:12px;color:#475569;"></div>
+                        </div>
+                    </div>
+                    <div style="text-align:right;">
+                        <span style="background:#881337;color:#fff;font-size:12px;font-weight:800;padding:5px 12px;border-radius:4px;letter-spacing:0.5px;">ANNUAL PROGRESS REPORT CARD</span>
+                        <div id="rcSessionBadge" style="font-size:12px;font-weight:700;color:#1e293b;margin-top:4px;">Session: —</div>
+                    </div>
+                </div>
+
+                <table style="width:100%;border-collapse:collapse;margin-bottom:10px;font-size:12px;background:#ffffff;">
+                    <tr>
+                        <td style="border:1px solid #94a3b8;padding:6px 8px;width:34%;"><strong>Student's Name:</strong> <span id="rcStuName" style="font-weight:700;color:#1e3a8a;">—</span></td>
+                        <td style="border:1px solid #94a3b8;padding:6px 8px;width:33%;"><strong>Father's Name:</strong> <span id="rcFatherName">—</span></td>
+                        <td style="border:1px solid #94a3b8;padding:6px 8px;width:33%;"><strong>Class & Sec.:</strong> <span id="rcClassSec">—</span> &nbsp;|&nbsp; <strong>S.R. / Adm No:</strong> <span id="rcAdmNo">—</span></td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" style="border:1px solid #94a3b8;padding:6px 8px;"><strong>Address:</strong> <span id="rcAddress">—</span></td>
+                        <td style="border:1px solid #94a3b8;padding:6px 8px;"><strong>Mother's Name:</strong> <span id="rcMotherName">—</span></td>
+                    </tr>
+                </table>
+
+                <div style="display:flex;gap:10px;align-items:stretch;">
+                    <div style="flex:1;">
+                        <table class="rc-table" style="width:100%;border-collapse:collapse;background:#ffffff;text-align:center;">
+                            <thead>
+                                <tr style="background:#fecdd3;color:#881337;font-weight:800;">
+                                    <th rowspan="2" style="width:36px;">S.No.</th>
+                                    <th rowspan="2" style="text-align:left;min-width:110px;">Subjects</th>
+                                    <th colspan="3">Ist Term Examination</th>
+                                    <th colspan="2" style="background:#bbf7d0;color:#14532d;">Total</th>
+                                    <th colspan="3">IInd Term Examination</th>
+                                    <th colspan="2" style="background:#bbf7d0;color:#14532d;">Total</th>
+                                    <th colspan="2" style="background:#bae6fd;color:#0c4a6e;">Grand Total</th>
+                                </tr>
+                                <tr style="background:#ffe4e6;color:#881337;font-weight:700;font-size:11px;">
+                                    <th>F.A Ist<br><span id="mmFa1">(20)</span></th>
+                                    <th>F.A II<br><span id="mmFa2">(20)</span></th>
+                                    <th>S.A Ist<br><span id="mmSa1">(60)</span></th>
+                                    <th style="background:#dcfce7;color:#14532d;">M.M.</th>
+                                    <th style="background:#dcfce7;color:#14532d;">MO</th>
+                                    <th>F.A IIIrd<br><span id="mmFa3">(20)</span></th>
+                                    <th>F.A IVth<br><span id="mmFa4">(20)</span></th>
+                                    <th>S.A IInd<br><span id="mmSa2">(60)</span></th>
+                                    <th style="background:#dcfce7;color:#14532d;">M.M.</th>
+                                    <th style="background:#dcfce7;color:#14532d;">MO</th>
+                                    <th style="background:#e0f2fe;color:#0c4a6e;">M.M.</th>
+                                    <th style="background:#e0f2fe;color:#0c4a6e;">MO</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rcMarksBody"></tbody>
+                            <tfoot id="rcMarksFoot" style="background:#f1f5f9;font-weight:800;"></tfoot>
+                        </table>
+                    </div>
+
+                    <div style="width:235px;border:1px solid #94a3b8;background:#ffffff;display:flex;flex-direction:column;justify-content:space-between;font-size:12px;">
+                        <div>
+                            <div style="background:#fecdd3;color:#881337;font-weight:800;text-align:center;padding:7px;border-bottom:1px solid #94a3b8;">Remarks</div>
+                            <div style="padding:8px 10px;line-height:1.9;">
+                                <div>Character of Student: <strong id="dispCharacter" style="color:#1e3a8a;">Good</strong></div>
+                                <div>Discipline: <strong id="dispDiscipline" style="color:#1e3a8a;">Good</strong></div>
+                                <div>Total Attendance: <strong id="dispAttendance" style="color:#0f172a;">0%</strong></div>
+                                <div>Result: <strong id="dispResult" style="color:#16a34a;font-size:13px;">Pass</strong></div>
+                                <div>Promoted to: <strong id="dispPromotedTo" style="color:#1e3a8a;">—</strong></div>
+                                <div>Grand Total: <strong id="dispGrandTotal" style="color:#0f172a;">0 / 0</strong></div>
+                                <div>Percentage: <strong id="dispPercentage" style="color:#1e3a8a;">0%</strong></div>
+                                <div>Rank: <strong id="dispOverallRank" style="color:#1e3a8a;">—</strong></div>
+                            </div>
+                        </div>
+                        <div style="padding:10px;border-top:1px dashed #cbd5e1;text-align:right;font-size:11px;color:#475569;">
+                            <div style="margin-top:24px;font-weight:700;color:#0f172a;">Principal</div>
+                            <div>Stamp & Signature</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;font-size:11.5px;">
+                    <div style="border:1px solid #94a3b8;background:#ffffff;padding:8px 10px;">
+                        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                            <span>Rank Term Ist: <strong id="dispRankT1">—</strong></span>
+                            <span>Percentage Term Ist: <strong id="dispPctT1">0%</strong></span>
+                        </div>
+                        <div style="margin-bottom:4px;">Attendance Term Ist: <strong id="dispAttT1">0%</strong></div>
+                        <div style="margin-bottom:18px;">Ist Term Remark: <strong id="dispRemarkT1" style="color:#1e3a8a;">Good</strong></div>
+                        <div style="display:flex;justify-content:space-between;font-weight:700;padding-top:8px;border-top:1px solid #e2e8f0;">
+                            <span>Teacher's Sig.</span>
+                            <span>Checked by: <span id="dispCheckedBy1" style="font-weight:600;">—</span></span>
+                            <span>Parent's Sign.</span>
+                        </div>
+                    </div>
+
+                    <div style="border:1px solid #94a3b8;background:#ffffff;padding:8px 10px;">
+                        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                            <span>Rank Term IInd: <strong id="dispRankT2">—</strong></span>
+                            <span>Percentage Term IInd: <strong id="dispPctT2">0%</strong></span>
+                        </div>
+                        <div style="margin-bottom:4px;">Attendance Term IInd: <strong id="dispAttT2">0%</strong></div>
+                        <div style="margin-bottom:18px;">IInd Term Remark: <strong id="dispRemarkT2" style="color:#1e3a8a;">Good</strong></div>
+                        <div style="display:flex;justify-content:space-between;font-weight:700;padding-top:8px;border-top:1px solid #e2e8f0;">
+                            <span>Teacher's Sig.</span>
+                            <span>Checked by: <span id="dispCheckedBy2" style="font-weight:600;">—</span></span>
+                            <span>Parent's Sign.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js?v=3"></script>
+    <script src="js/auth.js?v=2"></script>
+    <script>
+        const currentUser = checkAuth(["admin", "staff"]);
+        const userRole = localStorage.getItem("crm_role");
+
+        let allowedBatches = [];
+        let allStudents = [];
+        let activeResultData = null;
+
+        function goBackPortal() {
+            window.location.href = userRole === "admin" ? "admin-dashboard.html" : "staff-dashboard.html";
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById("toast");
+            document.getElementById("toastMsg").textContent = msg;
+            t.classList.remove("hidden");
+            setTimeout(() => t.classList.add("hidden"), 3000);
+        }
+
+        async function initResultPage() {
+            const [allBatches, studentsRes, sessionsRes] = await Promise.all([
+                apiRequest("/academic/batches", "GET").catch(() => []),
+                apiRequest("/academic/students", "GET").catch(() => []),
+                apiRequest("/academic/sessions", "GET").catch(() => [])
+            ]);
+
+            const activeBatchList = (Array.isArray(allBatches) ? allBatches : []).filter(b => b.is_active !== false);
+            allStudents = Array.isArray(studentsRes) ? studentsRes.filter(s => s.is_active !== false) : [];
+
+            if (userRole === "admin") {
+                allowedBatches = activeBatchList;
+                document.getElementById("accessRoleHint").textContent = "Admin Access — Filter by Active Academic Year → Class → Section and click Show Result";
+            } else {
+                const myAssign = await apiRequest("/academic/my-assignments", "GET").catch(() => ({}));
+                const ctIds = new Set((myAssign.class_teacher_batches || []).map(b => Number(b.id)));
+                allowedBatches = activeBatchList.filter(b => ctIds.has(Number(b.id)));
+                document.getElementById("accessRoleHint").textContent = "Class Teacher Access — Filter by Active Academic Year → Class → Section and click Show Result";
+            }
+
+            const activeYears = new Set(
+                (Array.isArray(sessionsRes) ? sessionsRes : [])
+                    .filter(s => s.is_active !== false)
+                    .map(s => s.year_label)
+            );
+
+            const yearSet = new Set();
+            allowedBatches.forEach(b => {
+                if (b.academic_year && (!activeYears.size || activeYears.has(b.academic_year))) {
+                    yearSet.add(b.academic_year);
+                }
+            });
+
+            const yrSel = document.getElementById("rcYearSelect");
+            yrSel.innerHTML = `<option value="">-- Select Active Year --</option>` +
+                [...yearSet].map(y => `<option value="${y}">${y}</option>`).join("");
+
+            const params = new URLSearchParams(window.location.search);
+            const preStuId = Number(params.get("student_id") || 0);
+            if (preStuId) {
+                const stu = allStudents.find(s => Number(s.student_id) === preStuId);
+                if (stu && allowedBatches.some(b => Number(b.id) === Number(stu.batch_id))) {
+                    if (stu.academic_year && [...yrSel.options].some(o => o.value === stu.academic_year)) {
+                        yrSel.value = stu.academic_year;
+                    }
+                    onRcYearChange();
+                    document.getElementById("rcBatchSelect").value = stu.batch_id;
+                    onRcBatchChange();
+                    if (stu.section_id) {
+                        document.getElementById("rcSectionSelect").value = stu.section_id;
+                    }
+                    renderRcStudentsList();
+                    await openStudentResultById(preStuId);
+                }
+            }
+        }
+
+        function onRcYearChange() {
+            const selectedYear = document.getElementById("rcYearSelect").value;
+            const bSel = document.getElementById("rcBatchSelect");
+            const secSel = document.getElementById("rcSectionSelect");
+
+            const matchingBatches = allowedBatches.filter(b => !selectedYear || b.academic_year === selectedYear);
+            bSel.innerHTML = `<option value="">-- Select Class --</option>` +
+                matchingBatches.map(b => `<option value="${b.id}">${b.name}</option>`).join("");
+
+            secSel.innerHTML = `<option value="">-- All Sections --</option>`;
+            if (matchingBatches.length === 1) {
+                bSel.value = matchingBatches[0].id;
+                onRcBatchChange();
+            } else {
+                renderRcStudentsList();
+            }
+        }
+
+        function onRcBatchChange() {
+            const selectedYear = document.getElementById("rcYearSelect").value;
+            const batchId = Number(document.getElementById("rcBatchSelect").value || 0);
+            const secSel = document.getElementById("rcSectionSelect");
+
+            const stuInBatch = allStudents.filter(s =>
+                (!selectedYear || s.academic_year === selectedYear) &&
+                (!batchId || Number(s.batch_id) === batchId)
+            );
+
+            const sectionsMap = new Map();
+            stuInBatch.forEach(s => {
+                if (s.section_id && s.section_name) {
+                    sectionsMap.set(Number(s.section_id), s.section_name);
+                }
+            });
+
+            secSel.innerHTML = `<option value="">-- All Sections --</option>` +
+                [...sectionsMap.entries()].map(([id, name]) => `<option value="${id}">${name}</option>`).join("");
+
+            renderRcStudentsList();
+        }
+
+        function resetRcFilters() {
+            document.getElementById("rcYearSelect").value = "";
+            document.getElementById("rcBatchSelect").innerHTML = `<option value="">-- Select Class --</option>`;
+            document.getElementById("rcSectionSelect").innerHTML = `<option value="">-- All Sections --</option>`;
+            renderRcStudentsList();
+        }
+
+        function renderRcStudentsList() {
+            const selectedYear = document.getElementById("rcYearSelect").value;
+            const batchId = Number(document.getElementById("rcBatchSelect").value || 0);
+            const sectionId = Number(document.getElementById("rcSectionSelect").value || 0);
+
+            const tbody = document.getElementById("rcStudentsTableBody");
+            const badge = document.getElementById("rcStudentCountBadge");
+            const allowedBatchIds = new Set(allowedBatches.map(b => Number(b.id)));
+
+            if (!selectedYear && !batchId) {
+                badge.textContent = "Select an Active Academic Year & Class";
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Select an <strong>Active Academic Year</strong> and <strong>Class</strong> above to list students.</td></tr>`;
+                return;
+            }
+
+            const filtered = allStudents.filter(s => {
+                if (!allowedBatchIds.has(Number(s.batch_id))) return false;
+                if (selectedYear && s.academic_year !== selectedYear) return false;
+                if (batchId && Number(s.batch_id) !== batchId) return false;
+                if (sectionId && Number(s.section_id) !== sectionId) return false;
+                return true;
+            });
+
+            badge.textContent = `${filtered.length} student(s) found`;
+
+            if (!filtered.length) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">No students found for this Academic Year, Class, and Section.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((s, idx) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-4 text-xs text-slate-400 font-mono">${idx + 1}</td>
+                    <td class="py-3 px-4 font-mono text-xs text-indigo-600 font-semibold">${s.admission_no || "—"}</td>
+                    <td class="py-3 px-4 font-semibold text-slate-800">${s.full_name}</td>
+                    <td class="py-3 px-4 text-slate-600">${s.father_name || "—"}</td>
+                    <td class="py-3 px-4 text-slate-600">${s.batch || "—"}</td>
+                    <td class="py-3 px-4 text-slate-600">${s.academic_year || "—"}</td>
+                    <td class="py-3 px-4 text-right">
+                        <button type="button" onclick="openStudentResultById(${Number(s.student_id)})"
+                            class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg shadow-sm transition">
+                            <i class="fa-solid fa-eye mr-1"></i> Show Result
+                        </button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        async function openStudentResultById(studentId) {
+            try {
+                const data = await apiRequest(`/operations/results/student/${studentId}`, "GET");
+                activeResultData = data;
+
+                document.getElementById("rcMetaForm").classList.remove("hidden");
+                document.getElementById("reportCardWrapper").classList.remove("hidden");
+                document.getElementById("downloadRcBtn").classList.remove("hidden");
+
+                document.getElementById("rcSchoolName").textContent = data.school.school_name || "EduFlow CRM";
+                document.getElementById("rcSchoolAddress").textContent = data.school.address || "";
+                const logoEl = document.getElementById("rcSchoolLogo");
+                if (data.school.logo_url) {
+                    logoEl.src = data.school.logo_url;
+                    logoEl.style.display = "block";
+                } else {
+                    logoEl.style.display = "none";
+                }
+
+                document.getElementById("rcSessionBadge").textContent = `Academic Session: ${data.student.academic_year}`;
+                document.getElementById("rcStuName").textContent = data.student.full_name;
+                document.getElementById("rcFatherName").textContent = data.student.father_name;
+                document.getElementById("rcMotherName").textContent = data.student.mother_name;
+                document.getElementById("rcClassSec").textContent = data.student.batch_name;
+                document.getElementById("rcAdmNo").textContent = data.student.admission_no;
+                document.getElementById("rcAddress").textContent = data.student.address || "—";
+
+                const sm = data.slot_max || { fa1: 20, fa2: 20, sa1: 60, fa3: 20, fa4: 20, sa2: 60 };
+                const fmtMm = v => Number(v || 0).toFixed(0);
+                document.getElementById("mmFa1").textContent = `(${fmtMm(sm.fa1)})`;
+                document.getElementById("mmFa2").textContent = `(${fmtMm(sm.fa2)})`;
+                document.getElementById("mmSa1").textContent = `(${fmtMm(sm.sa1)})`;
+                document.getElementById("mmFa3").textContent = `(${fmtMm(sm.fa3)})`;
+                document.getElementById("mmFa4").textContent = `(${fmtMm(sm.fa4)})`;
+                document.getElementById("mmSa2").textContent = `(${fmtMm(sm.sa2)})`;
+
+                const fmt = v => (v === null || v === undefined) ? "—" : Number(v).toFixed(0);
+                document.getElementById("rcMarksBody").innerHTML = data.rows.map(r => `
+                    <tr>
+                        <td>${r.sno}-</td>
+                        <td style="text-align:left;font-weight:700;">${r.subject_name}</td>
+                        <td>${fmt(r.fa1)}</td>
+                        <td>${fmt(r.fa2)}</td>
+                        <td>${fmt(r.sa1)}</td>
+                        <td style="background:#f0fdf4;">${fmtMm(r.t1_mm)}</td>
+                        <td style="background:#f0fdf4;font-weight:700;color:#1e3a8a;">${r.t1_mo.toFixed(0)}</td>
+                        <td>${fmt(r.fa3)}</td>
+                        <td>${fmt(r.fa4)}</td>
+                        <td>${fmt(r.sa2)}</td>
+                        <td style="background:#f0fdf4;">${fmtMm(r.t2_mm)}</td>
+                        <td style="background:#f0fdf4;font-weight:700;color:#1e3a8a;">${r.t2_mo.toFixed(0)}</td>
+                        <td style="background:#f0f9ff;">${fmtMm(r.grand_mm)}</td>
+                        <td style="background:#f0f9ff;font-weight:800;color:#14532d;">${r.grand_mo.toFixed(0)}</td>
+                    </tr>
+                `).join("");
+
+                const t = data.totals;
+                document.getElementById("rcMarksFoot").innerHTML = `
+                    <tr>
+                        <td colspan="2" style="text-align:center;color:#881337;">Total</td>
+                        <td>${t.fa1.toFixed(0)}</td>
+                        <td>${t.fa2.toFixed(0)}</td>
+                        <td>${t.sa1.toFixed(0)}</td>
+                        <td style="background:#dcfce7;">${t.t1_mm.toFixed(0)}</td>
+                        <td style="background:#dcfce7;color:#1e3a8a;">${t.t1_mo.toFixed(0)}</td>
+                        <td>${t.fa3.toFixed(0)}</td>
+                        <td>${t.fa4.toFixed(0)}</td>
+                        <td>${t.sa2.toFixed(0)}</td>
+                        <td style="background:#dcfce7;">${t.t2_mm.toFixed(0)}</td>
+                        <td style="background:#dcfce7;color:#1e3a8a;">${t.t2_mo.toFixed(0)}</td>
+                        <td style="background:#e0f2fe;">${t.grand_mm.toFixed(0)}</td>
+                        <td style="background:#e0f2fe;color:#14532d;">${t.grand_mo.toFixed(0)}</td>
+                    </tr>
+                `;
+
+                const s = data.summary;
+                const m = data.meta;
+                document.getElementById("metaCharacter").value = m.character_remark;
+                document.getElementById("metaDiscipline").value = m.discipline_remark;
+                document.getElementById("metaPromotedTo").value = m.promoted_to;
+                document.getElementById("metaOverallRank").value = m.overall_rank;
+                document.getElementById("metaRankT1").value = m.rank_term1;
+                document.getElementById("metaRemarkT1").value = m.remark_term1;
+                document.getElementById("metaRankT2").value = m.rank_term2;
+                document.getElementById("metaRemarkT2").value = m.remark_term2;
+
+                document.getElementById("dispCharacter").textContent = m.character_remark || "Good";
+                document.getElementById("dispDiscipline").textContent = m.discipline_remark || "Good";
+                document.getElementById("dispAttendance").textContent = `${s.attendance_pct}%`;
+                const resEl = document.getElementById("dispResult");
+                resEl.textContent = s.result_status;
+                resEl.style.color = s.result_status === "Pass" ? "#16a34a" : "#dc2626";
+
+                document.getElementById("dispPromotedTo").textContent = m.promoted_to || "—";
+                document.getElementById("dispGrandTotal").textContent = `${t.grand_mo.toFixed(0)} / ${t.grand_mm.toFixed(0)}`;
+                document.getElementById("dispPercentage").textContent = `${s.overall_pct}%`;
+                document.getElementById("dispOverallRank").textContent = m.overall_rank || "—";
+
+                document.getElementById("dispRankT1").textContent = m.rank_term1 || "—";
+                document.getElementById("dispPctT1").textContent = `${s.t1_pct}%`;
+                document.getElementById("dispAttT1").textContent = `${s.attendance_pct}%`;
+                document.getElementById("dispRemarkT1").textContent = m.remark_term1 || "Good";
+
+                document.getElementById("dispRankT2").textContent = m.rank_term2 || "—";
+                document.getElementById("dispPctT2").textContent = `${s.t2_pct}%`;
+                document.getElementById("dispAttT2").textContent = `${s.attendance_pct}%`;
+                document.getElementById("dispRemarkT2").textContent = m.remark_term2 || "Good";
+                document.getElementById("dispCheckedBy1").textContent = m.checked_by || currentUser?.name || "Class Teacher";
+                document.getElementById("dispCheckedBy2").textContent = m.checked_by || currentUser?.name || "Class Teacher";
+
+                document.getElementById("reportCardWrapper").scrollIntoView({ behavior: "smooth" });
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        document.getElementById("rcMetaForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (!activeResultData) return;
+            const sid = activeResultData.student.id;
+            try {
+                const res = await apiRequest(`/operations/results/student/${sid}`, "POST", {
+                    character_remark: document.getElementById("metaCharacter").value,
+                    discipline_remark: document.getElementById("metaDiscipline").value,
+                    promoted_to: document.getElementById("metaPromotedTo").value,
+                    overall_rank: document.getElementById("metaOverallRank").value,
+                    rank_term1: document.getElementById("metaRankT1").value,
+                    remark_term1: document.getElementById("metaRemarkT1").value,
+                    rank_term2: document.getElementById("metaRankT2").value,
+                    remark_term2: document.getElementById("metaRemarkT2").value,
+                    checked_by: currentUser?.name || ""
+                });
+                showToast(res.message);
+                await openStudentResultById(sid);
+            } catch (err) {
+                showToast(err.message);
+            }
+        });
+
+        async function downloadResultPdf() {
+            if (!activeResultData) return;
+            const sheet = document.getElementById("reportCardSheet");
+            const canvas = await html2canvas(sheet, { scale: 2, useCORS: true, backgroundColor: "#fff5f7" });
+            const imgData = canvas.toDataURL("image/png");
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF("l", "mm", "a4");
+            const pageW = pdf.internal.pageSize.getWidth() - 12;
+            const imgH = (canvas.height * pageW) / canvas.width;
+            pdf.addImage(imgData, "PNG", 6, 6, pageW, imgH);
+            pdf.save(`${activeResultData.student.admission_no}_Report_Card.pdf`);
+            showToast("Report Card PDF downloaded!");
+        }
+
+        initResultPage();
+    </script>
+</body>
+</html>

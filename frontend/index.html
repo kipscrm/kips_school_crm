@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>School CRM Portal — Sign In</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+</head>
+<body class="bg-slate-900 min-h-screen flex items-center justify-center p-4">
+
+    <div class="max-w-4xl w-full bg-white rounded-2xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-2">
+        <!-- Left Brand Panel -->
+        <div class="bg-indigo-600 text-white p-10 flex flex-col justify-between items-center text-center">
+            <div class="flex-1 flex flex-col items-center justify-center w-full my-6">
+                <div class="w-28 h-28 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center overflow-hidden shadow-lg p-2">
+                    <img data-school-logo-img src="" alt="School Logo" class="hidden w-full h-full object-contain rounded-xl bg-white p-1">
+                    <i data-school-logo-icon class="fa-solid fa-graduation-cap text-5xl text-white"></i>
+                </div>
+
+                <h1 data-school-name class="mt-6 text-2xl md:text-3xl font-extrabold tracking-tight leading-snug">
+                    EduFlow CRM
+                </h1>
+
+                <p data-school-tagline class="hidden mt-2 text-xs font-medium uppercase tracking-widest text-indigo-200"></p>
+
+                <p data-school-address class="hidden mt-3 text-sm text-indigo-100 max-w-xs leading-relaxed"></p>
+            </div>
+
+            <p data-school-footer class="text-xs text-indigo-200 pt-4 border-t border-indigo-500/50 w-full">
+                © 2026 EduFlow CRM. All rights reserved.
+            </p>
+        </div>
+
+        <!-- Right Login Form -->
+        <div class="p-10 flex flex-col justify-center">
+            <h2 id="loginHeading" class="text-2xl font-bold text-slate-800">Admin Sign In</h2>
+            <p id="loginSubtext" class="text-sm text-slate-500 mt-1">Sign in to manage batches, fees, staff, and students</p>
+
+            <!-- 3-Way Role Selector -->
+            <div class="grid grid-cols-3 gap-1.5 mt-5 bg-slate-100 p-1.5 rounded-xl text-xs font-semibold">
+                <button type="button" id="tab-admin" onclick="selectRole('admin', true)"
+                    class="role-tab py-2.5 rounded-lg bg-white text-indigo-600 shadow-sm transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-user-shield"></i> Admin
+                </button>
+                <button type="button" id="tab-staff" onclick="selectRole('staff', true)"
+                    class="role-tab py-2.5 rounded-lg text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-chalkboard-user"></i> Staff
+                </button>
+                <button type="button" id="tab-user" onclick="selectRole('user', true)"
+                    class="role-tab py-2.5 rounded-lg text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-user-graduate"></i> User
+                </button>
+            </div>
+
+            <div id="errorBox" class="hidden mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm font-medium flex items-center gap-2">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <span id="errorText">Wrong ID / Password</span>
+            </div>
+
+            <form id="loginForm" autocomplete="off" class="mt-5 space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                            <i class="fa-solid fa-envelope"></i>
+                        </span>
+                        <input type="email" id="email" required autocomplete="off" placeholder="Enter registered email"
+                            class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                            <i class="fa-solid fa-lock"></i>
+                        </span>
+                        <input type="password" id="password" required autocomplete="new-password" placeholder="••••••••"
+                            class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm">
+                    </div>
+                </div>
+
+                <button type="submit" id="loginBtn"
+                    class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg shadow-md transition flex items-center justify-center gap-2">
+                    <span>Sign In to Admin Portal</span>
+                    <i class="fa-solid fa-arrow-right text-sm"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/api.js?v=6"></script>
+    <script src="js/auth.js?v=2"></script>
+    <script src="js/branding.js?v=2"></script>
+    <script>
+        function clearStoredSession() {
+            localStorage.removeItem("crm_token");
+            localStorage.removeItem("crm_role");
+            localStorage.removeItem("crm_name");
+            localStorage.removeItem("school_branding_cache");
+        }
+
+        const existingToken = localStorage.getItem("crm_token");
+        const existingRole = (localStorage.getItem("crm_role") || "").trim().toLowerCase();
+        const validRoles = new Set(["admin", "staff", "user"]);
+        const tokenParts = existingToken ? existingToken.split(".") : [];
+
+        if (existingToken && tokenParts.length === 3 && validRoles.has(existingRole)) {
+            redirectByRole(existingRole);
+        } else if (existingToken || existingRole) {
+            clearStoredSession();
+        }
+
+        const roleMeta = {
+            admin: {
+                heading: "Admin Sign In",
+                subtext: "Sign in to manage batches, fees, staff, and students",
+                btnText: "Sign In to Admin Portal",
+                btnColor: "bg-indigo-600 hover:bg-indigo-700",
+                tabColor: "text-indigo-600"
+            },
+            staff: {
+                heading: "Staff Sign In",
+                subtext: "Sign in to manage attendance, class tests, and marksheets",
+                btnText: "Sign In to Staff Portal",
+                btnColor: "bg-emerald-600 hover:bg-emerald-700",
+                tabColor: "text-emerald-600"
+            },
+            user: {
+                heading: "User Sign In",
+                subtext: "Access Students, Fee Collection & Notice Board",
+                btnText: "Sign In to User Portal",
+                btnColor: "bg-sky-600 hover:bg-sky-700",
+                tabColor: "text-sky-600"
+            }
+        };
+
+        let selectedRole = sessionStorage.getItem("crm_selected_role") || "admin";
+        if (!roleMeta[selectedRole]) selectedRole = "admin";
+
+        function selectRole(role, clearCredentials = false) {
+            selectedRole = roleMeta[role] ? role : "admin";
+            sessionStorage.setItem("crm_selected_role", selectedRole);
+            const meta = roleMeta[selectedRole];
+
+            if (clearCredentials) {
+                document.getElementById("loginForm").reset();
+                document.getElementById("email").value = "";
+                document.getElementById("password").value = "";
+                document.getElementById("errorBox").classList.add("hidden");
+            }
+
+            document.querySelectorAll(".role-tab").forEach(btn => {
+                btn.className = "role-tab py-2.5 rounded-lg text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1.5";
+            });
+
+            const activeTab = document.getElementById(`tab-${selectedRole}`);
+            activeTab.className = `role-tab py-2.5 rounded-lg bg-white ${meta.tabColor} shadow-sm transition flex items-center justify-center gap-1.5`;
+
+            document.getElementById("loginHeading").textContent = meta.heading;
+            document.getElementById("loginSubtext").textContent = meta.subtext;
+
+            const btn = document.getElementById("loginBtn");
+            btn.className = `w-full ${meta.btnColor} text-white font-semibold py-2.5 rounded-lg shadow-md transition flex items-center justify-center gap-2`;
+            btn.innerHTML = `<span>${meta.btnText}</span><i class="fa-solid fa-arrow-right text-sm"></i>`;
+        }
+
+        selectRole(selectedRole, false);
+
+        document.getElementById("loginForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (typeof apiRequest !== "function") {
+                document.getElementById("errorText").textContent = "API client failed to load. Hard-refresh the page.";
+                document.getElementById("errorBox").classList.remove("hidden");
+                return;
+            }
+
+            const email = document.getElementById("email").value.trim();
+            const password = document.getElementById("password").value;
+            const errorBox = document.getElementById("errorBox");
+            const errorText = document.getElementById("errorText");
+            const btn = document.getElementById("loginBtn");
+
+            errorBox.classList.add("hidden");
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Signing in...`;
+
+            try {
+                clearStoredSession();
+                const res = await apiRequest("/auth/login", "POST", { email, password });
+                const actualRole = (res.role || "").trim().toLowerCase();
+
+                if (!res.access_token || !validRoles.has(actualRole)) {
+                    throw new Error("Invalid login response from server.");
+                }
+
+                if (actualRole !== selectedRole) {
+                    throw new Error(`This account belongs to '${actualRole}'. Please select the ${actualRole.toUpperCase()} tab.`);
+                }
+
+                sessionStorage.removeItem("crm_selected_role");
+                localStorage.setItem("crm_token", String(res.access_token).trim());
+                localStorage.setItem("crm_role", actualRole);
+                localStorage.setItem("crm_name", res.name || "User");
+                redirectByRole(actualRole);
+            } catch (err) {
+                clearStoredSession();
+                const msg = (err.message || "").toLowerCase();
+                if (msg.includes("invalid") || msg.includes("wrong") || msg.includes("401")) {
+                    errorText.textContent = "Wrong ID / Password";
+                } else {
+                    errorText.textContent = err.message || "Wrong ID / Password";
+                }
+                errorBox.classList.remove("hidden");
+                selectRole(selectedRole, false);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
